@@ -510,14 +510,69 @@ function searchStock() {
 
 // ── Fetch with CORS handling ──────────────────────────────────────────────────
 async function fetchJSON(url) {
+  const attempts = [
+    () => fetch(url, { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(5000) }),
+    () => fetch(PROXY + encodeURIComponent(url), { signal: AbortSignal.timeout(8000) }),
+    () => fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(8000) })
+      .then(async r => { const d = await r.json(); return new Response(d.contents, { status: 200 }); }),
+  ];
+  for (const attempt of attempts) {
+    try {
+      const r = await attempt();
+      if (r.ok) return r.json();
+    } catch (_) {}
+  }
+  throw new Error('API 請求失敗');
+}
+
+// ── Fetch News via RSS + fallback ─────────────────────────────────────────────
+async function fetchNews(symbol) {
+  const rssUrl = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${symbol}&region=TW&lang=zh-TW`;
+
+  // Try 1: allorigins → RSS parse
   try {
-    const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
-    if (r.ok) return r.json();
+    const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(rssUrl)}`, { signal: AbortSignal.timeout(8000) });
+    const d = await r.json();
+    if (d.contents) {
+      const items = parseRSS(d.contents);
+      if (items.length > 0) return items;
+    }
   } catch (_) {}
-  // Fallback: CORS proxy
-  const r = await fetch(PROXY + encodeURIComponent(url));
-  if (!r.ok) throw new Error('API 請求失敗');
-  return r.json();
+
+  // Try 2: corsproxy → RSS parse
+  try {
+    const r = await fetch(PROXY + encodeURIComponent(rssUrl), { signal: AbortSignal.timeout(8000) });
+    const txt = await r.text();
+    const items = parseRSS(txt);
+    if (items.length > 0) return items;
+  } catch (_) {}
+
+  // Try 3: Yahoo Finance search API
+  try {
+    const searchUrl = `https://query2.finance.yahoo.com/v1/finance/search?q=${symbol}&newsCount=10&quotesCount=0`;
+    const d = await fetchJSON(searchUrl);
+    if (d?.news?.length) return d.news;
+  } catch (_) {}
+
+  return [];
+}
+
+function parseRSS(xml) {
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xml, 'text/xml');
+    const items = Array.from(doc.querySelectorAll('item'));
+    return items.map(item => {
+      const getT = tag => item.querySelector(tag)?.textContent?.trim() || '';
+      const pubDate = getT('pubDate');
+      return {
+        title: getT('title'),
+        link: getT('link') || item.querySelector('guid')?.textContent?.trim() || '',
+        publisher: item.querySelector('source')?.textContent?.trim() || 'Yahoo Finance',
+        providerPublishTime: pubDate ? Math.floor(new Date(pubDate).getTime() / 1000) : Math.floor(Date.now() / 1000),
+      };
+    }).filter(n => n.title);
+  } catch (_) { return []; }
 }
 
 // ── Main load function ────────────────────────────────────────────────────────
@@ -560,9 +615,7 @@ async function loadStock(code) {
   // Fetch news
   let news = [];
   try {
-    const newsUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${usedSymbol}&lang=zh-TW&region=TW&quotesCount=0&newsCount=12`;
-    const nj = await fetchJSON(newsUrl);
-    news = nj?.news || [];
+    news = await fetchNews(usedSymbol);
   } catch (_) {}
 
   renderDashboard(data, finData, news, code, usedSymbol);
