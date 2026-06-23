@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台股即時儀表板</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg2: #161b22;
+    --bg3: #1c2128;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --red: #f85149;
+    --yellow: #e3b341;
+    --purple: #bc8cff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans TC', 'PingFang TC', sans-serif;
+    min-height: 100vh;
+    font-size: 14px;
+  }
+  /* Header */
+  .header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+  }
+  .logo span { color: var(--text); }
+  .search-wrap {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    max-width: 480px;
+  }
+  .search-wrap input {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 8px 14px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-wrap input::placeholder { color: var(--muted); }
+  .btn {
+    background: var(--accent);
+    color: #0d1117;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .watchlist-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .watch-chip {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--muted);
+  }
+  .watch-chip:hover, .watch-chip.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  /* Main layout */
+  .main {
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    grid-template-rows: auto auto;
+    gap: 16px;
+  }
+  /* Cards */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .card-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+  /* Stock info card */
+  .stock-card {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .stock-header {
+    margin-bottom: 16px;
+  }
+  .stock-code {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .stock-name {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .price-block {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .price-main {
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .price-change {
+    font-size: 16px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+  .price-change.up { background: rgba(63,185,80,0.15); color: var(--green); }
+  .price-change.down { background: rgba(248,81,73,0.15); color: var(--red); }
+  .price-change.flat { background: rgba(139,148,158,0.15); color: var(--muted); }
+  .price-time {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .metric-item {
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .metric-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .metric-value {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .metric-value.green { color: var(--green); }
+  .metric-value.red { color: var(--red); }
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 16px 0;
+  }
+  .ohlc-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .ohlc-item { text-align: center; }
+  .ohlc-label { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+  .ohlc-val { font-size: 13px; font-weight: 500; }
+  /* Chart card */
+  .chart-card {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .period-btns {
+    display: flex;
+    gap: 4px;
+  }
+  .period-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .period-btn:hover, .period-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(88,166,255,0.1);
+  }
+  #chart-container {
+    flex: 1;
+    min-height: 320px;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  /* News card */
+  .news-card {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 20px;
+  }
+  .news-list { display: flex; flex-direction: column; gap: 10px; }
+  .news-item {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    text-decoration: none;
+    display: block;
+  }
+  .news-item:hover { border-color: var(--accent); }
+  .news-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .news-source {
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .news-time { font-size: 11px; color: var(--muted); }
+  .sentiment-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+    margin-left: auto;
+  }
+  .sentiment-badge.positive { background: rgba(63,185,80,0.2); color: var(--green); }
+  .sentiment-badge.negative { background: rgba(248,81,73,0.2); color: var(--red); }
+  .sentiment-badge.neutral { background: rgba(139,148,158,0.15); color: var(--muted); }
+  .news-title {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--text);
+  }
+  /* Sentiment summary */
+  .sentiment-summary { }
+  .sent-meter {
+    background: var(--bg3);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .sent-meter-title {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 12px;
+    font-weight: 600;
+  }
+  .gauge-wrap {
+    position: relative;
+    text-align: center;
+    margin: 8px 0 16px;
+  }
+  .gauge-bar {
+    height: 8px;
+    background: linear-gradient(to right, var(--red), var(--yellow), var(--green));
+    border-radius: 4px;
+    margin-bottom: 8px;
+    position: relative;
+  }
+  .gauge-cursor {
+    position: absolute;
+    top: -4px;
+    width: 16px;
+    height: 16px;
+    background: white;
+    border: 2px solid var(--bg3);
+    border-radius: 50%;
+    transform: translateX(-50%);
+    transition: left 0.5s ease;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .gauge-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .sent-score-val {
+    font-size: 28px;
+    font-weight: 700;
+    text-align: center;
+    margin: 8px 0 4px;
+  }
+  .sent-score-label {
+    font-size: 12px;
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .sent-breakdown {
+    display: flex;
+    gap: 8px;
+  }
+  .sent-seg {
+    flex: 1;
+    text-align: center;
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 8px;
+  }
+  .sent-seg-val { font-size: 18px; font-weight: 700; }
+  .sent-seg-label { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  /* Loading / error states */
+  .loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    gap: 14px;
+  }
+  .spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-msg {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--red);
+  }
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 40px;
+    color: var(--muted);
+    text-align: center;
+    gap: 12px;
+  }
+  .empty-icon { font-size: 48px; }
+  .empty-title { font-size: 18px; font-weight: 600; color: var(--text); }
+  .empty-sub { font-size: 13px; }
+  .quick-stocks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .quick-stock-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .quick-stock-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .tag-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .industry-tag {
+    background: rgba(88,166,255,0.1);
+    border: 1px solid rgba(88,166,255,0.3);
+    color: var(--accent);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 11px;
+  }
+  .update-time {
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .stock-card, .chart-card { grid-column: 1; }
+    .chart-card { grid-row: 2; }
+    .news-card { grid-column: 1; grid-row: 3; grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">台股<span>Radar</span></div>
+  <div class="search-wrap">
+    <input type="text" id="searchInput" placeholder="輸入股票代碼（如 2330、2454）" maxlength="10" />
+    <button class="btn" id="searchBtn" onclick="searchStock()">查詢</button>
+  </div>
+  <div class="watchlist-bar" id="watchlistBar">
+    <span style="font-size:11px;color:var(--muted);white-space:nowrap">常用：</span>
+  </div>
+</div>
+
+<div class="main" id="mainContent">
+  <!-- Empty state -->
+  <div style="grid-column:1/-1;" id="emptyState">
+    <div class="empty-state">
+      <div class="empty-icon">📈</div>
+      <div class="empty-title">台股即時資訊儀表板</div>
+      <div class="empty-sub">輸入台灣股票代碼開始查詢即時股價、K線走勢、財務數據與相關新聞</div>
+      <div class="quick-stocks">
+        <button class="quick-stock-btn" onclick="loadStock('2330')">2330 台積電</button>
+        <button class="quick-stock-btn" onclick="loadStock('2317')">2317 鴻海</button>
+        <button class="quick-stock-btn" onclick="loadStock('2454')">2454 聯發科</button>
+        <button class="quick-stock-btn" onclick="loadStock('2308')">2308 台達電</button>
+        <button class="quick-stock-btn" onclick="loadStock('2412')">2412 中華電</button>
+        <button class="quick-stock-btn" onclick="loadStock('2881')">2881 富邦金</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+const PROXY = 'https://corsproxy.io/?';
+const WATCHLIST = ['2330','2317','2454','2308','2412'];
+let currentSymbol = null;
+let chart = null;
+let candleSeries = null;
+let currentPeriod = '3mo';
+
+// ── Watchlist ────────────────────────────────────────────────────────────────
+function renderWatchlist() {
+  const bar = document.getElementById('watchlistBar');
+  bar.innerHTML = '<span style="font-size:11px;color:var(--muted);white-space:nowrap">常用：</span>';
+  WATCHLIST.forEach(code => {
+    const chip = document.createElement('div');
+    chip.className = 'watch-chip' + (code === currentSymbol ? ' active' : '');
+    chip.textContent = code;
+    chip.onclick = () => loadStock(code);
+    bar.appendChild(chip);
+  });
+}
+renderWatchlist();
+
+// ── Search ───────────────────────────────────────────────────────────────────
+document.getElementById('searchInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') searchStock();
+});
+function searchStock() {
+  const val = document.getElementById('searchInput').value.trim();
+  if (val) loadStock(val);
+}
+
+// ── Fetch with CORS handling ──────────────────────────────────────────────────
+async function fetchJSON(url) {
+  try {
+    const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    if (r.ok) return r.json();
+  } catch (_) {}
+  // Fallback: CORS proxy
+  const r = await fetch(PROXY + encodeURIComponent(url));
+  if (!r.ok) throw new Error('API 請求失敗');
+  return r.json();
+}
+
+// ── Main load function ────────────────────────────────────────────────────────
+async function loadStock(code) {
+  code = code.toUpperCase().replace(/\.TW[O]?$/i, '');
+  currentSymbol = code;
+  document.getElementById('searchInput').value = code;
+  renderWatchlist();
+  showLoading();
+
+  // Try .TW first, then .TWO (OTC)
+  const symbols = [`${code}.TW`, `${code}.TWO`];
+  let data = null;
+  let usedSymbol = null;
+
+  for (const sym of symbols) {
+    try {
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=${currentPeriod}&includePrePost=false`;
+      const json = await fetchJSON(url);
+      if (json?.chart?.result?.[0]) {
+        data = json.chart.result[0];
+        usedSymbol = sym;
+        break;
+      }
+    } catch (_) {}
+  }
+
+  if (!data) {
+    showError(`找不到股票代碼「${code}」，請確認代碼是否正確`);
+    return;
+  }
+
+  // Fetch financials
+  let finData = null;
+  try {
+    const finUrl = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${usedSymbol}?modules=summaryDetail%2CdefaultKeyStatistics%2CfinancialData%2CassetProfile%2CsummaryProfile`;
+    finData = await fetchJSON(finUrl);
+  } catch (_) {}
+
+  // Fetch news
+  let news = [];
+  try {
+    const newsUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${usedSymbol}&lang=zh-TW&region=TW&quotesCount=0&newsCount=12`;
+    const nj = await fetchJSON(newsUrl);
+    news = nj?.news || [];
+  } catch (_) {}
+
+  renderDashboard(data, finData, news, code, usedSymbol);
+}
+
+// ── Render Dashboard ──────────────────────────────────────────────────────────
+function renderDashboard(data, finData, news, code, symbol) {
+  const meta = data.meta || {};
+  const quotes = data.indicators?.quote?.[0] || {};
+  const timestamps = data.timestamp || [];
+
+  const price = meta.regularMarketPrice || 0;
+  const prevClose = meta.previousClose || meta.chartPreviousClose || price;
+  const change = price - prevClose;
+  const changePct = prevClose ? (change / prevClose * 100) : 0;
+  const isUp = change >= 0;
+  const isFlat = Math.abs(change) < 0.01;
+
+  const summary = finData?.quoteSummary?.result?.[0] || {};
+  const sd = summary.summaryDetail || {};
+  const ks = summary.defaultKeyStatistics || {};
+  const fd = summary.financialData || {};
+  const ap = summary.assetProfile || summary.summaryProfile || {};
+
+  const companyName = meta.longName || meta.shortName || code;
+  const industry = ap.industry || ap.sector || '';
+  const description = ap.longBusinessSummary || '';
+
+  const marketCap = sd.marketCap?.raw;
+  const peRatio = sd.trailingPE?.raw || sd.forwardPE?.raw;
+  const eps = ks.trailingEps?.raw;
+  const divYield = sd.dividendYield?.raw;
+  const pb = ks.priceToBook?.raw;
+  const roa = fd.returnOnAssets?.raw;
+  const roe = fd.returnOnEquity?.raw;
+  const vol = meta.regularMarketVolume;
+  const dayHigh = meta.regularMarketDayHigh;
+  const dayLow = meta.regularMarketDayLow;
+  const weekHigh52 = meta.fiftyTwoWeekHigh;
+  const weekLow52 = meta.fiftyTwoWeekLow;
+
+  // Build HTML
+  const mainEl = document.getElementById('mainContent');
+  mainEl.innerHTML = `
+    <!-- Stock Info -->
+    <div class="card stock-card">
+      <div class="stock-header">
+        <div class="stock-code">${symbol} · ${meta.exchangeName || 'TWSE'}</div>
+        <div class="stock-name">${escH(companyName)}</div>
+        ${industry ? `<div class="tag-row"><span class="industry-tag">${escH(industry)}</span></div>` : ''}
+      </div>
+      <div class="price-block">
+        <div class="price-main" style="color:${isFlat?'var(--text)':isUp?'var(--green)':'var(--red)'}">${fmt(price)}</div>
+        <div class="price-change ${isFlat?'flat':isUp?'up':'down'}">
+          ${isUp&&!isFlat?'+':''}${fmt(change)} (${isUp&&!isFlat?'+':''}${changePct.toFixed(2)}%)
+        </div>
+      </div>
+      <div class="price-time">最後更新：${formatTime(meta.regularMarketTime)}</div>
+
+      <!-- OHLC -->
+      <div class="ohlc-row">
+        <div class="ohlc-item"><div class="ohlc-label">今開</div><div class="ohlc-val">${fmt(meta.regularMarketOpen)}</div></div>
+        <div class="ohlc-item"><div class="ohlc-label">今高</div><div class="ohlc-val" style="color:var(--green)">${fmt(dayHigh)}</div></div>
+        <div class="ohlc-item"><div class="ohlc-label">今低</div><div class="ohlc-val" style="color:var(--red)">${fmt(dayLow)}</div></div>
+        <div class="ohlc-item"><div class="ohlc-label">昨收</div><div class="ohlc-val">${fmt(prevClose)}</div></div>
+      </div>
+      <div class="divider"></div>
+
+      <!-- Key Metrics -->
+      <div class="card-title">財務指標</div>
+      <div class="metrics-grid">
+        <div class="metric-item">
+          <div class="metric-label">市值</div>
+          <div class="metric-value">${fmtCap(marketCap)}</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">本益比 P/E</div>
+          <div class="metric-value">${peRatio ? peRatio.toFixed(2) : '--'}</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">EPS</div>
+          <div class="metric-value ${eps>0?'green':eps<0?'red':''}">${eps ? 'NT$'+eps.toFixed(2) : '--'}</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">殖利率</div>
+          <div class="metric-value green">${divYield ? (divYield*100).toFixed(2)+'%' : '--'}</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">股價淨值比 P/B</div>
+          <div class="metric-value">${pb ? pb.toFixed(2) : '--'}</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">ROE</div>
+          <div class="metric-value ${roe>0?'green':roe<0?'red':''}">${roe ? (roe*100).toFixed(1)+'%' : '--'}</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">52週最高</div>
+          <div class="metric-value">${fmt(weekHigh52)}</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">52週最低</div>
+          <div class="metric-value">${fmt(weekLow52)}</div>
+        </div>
+      </div>
+      ${vol ? `<div class="divider"></div><div style="font-size:12px;color:var(--muted)">成交量：<span style="color:var(--text);font-weight:600">${fmtVol(vol)} 股</span></div>` : ''}
+    </div>
+
+    <!-- Chart -->
+    <div class="card chart-card">
+      <div class="chart-header">
+        <div class="card-title" style="margin-bottom:0">K 線走勢圖</div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="period-btns">
+            <button class="period-btn ${currentPeriod==='1mo'?'active':''}" onclick="changePeriod('1mo')">1M</button>
+            <button class="period-btn ${currentPeriod==='3mo'?'active':''}" onclick="changePeriod('3mo')">3M</button>
+            <button class="period-btn ${currentPeriod==='6mo'?'active':''}" onclick="changePeriod('6mo')">6M</button>
+            <button class="period-btn ${currentPeriod==='1y'?'active':''}" onclick="changePeriod('1y')">1Y</button>
+            <button class="period-btn ${currentPeriod==='2y'?'active':''}" onclick="changePeriod('2y')">2Y</button>
+          </div>
+        </div>
+      </div>
+      <div id="chart-container"></div>
+    </div>
+
+    <!-- News + Sentiment -->
+    <div class="news-card" style="grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start">
+      <div class="card">
+        <div class="card-title">相關新聞</div>
+        <div class="news-list" id="newsList">
+          ${news.length === 0 ? '<div style="color:var(--muted);text-align:center;padding:30px">暫無新聞資料</div>' : ''}
+        </div>
+      </div>
+      <div>
+        <div class="card sent-meter">
+          <div class="sent-meter-title">市場情緒指數</div>
+          <div id="sentGaugeWrap"></div>
+          <div class="sent-breakdown" id="sentBreakdown"></div>
+        </div>
+        ${description ? `
+        <div class="card" style="margin-top:0">
+          <div class="card-title">公司簡介</div>
+          <div style="font-size:12px;color:var(--muted);line-height:1.7" id="companyDesc">
+            ${escH(description.substring(0, 280))}${description.length>280?'…':''}
+          </div>
+        </div>` : ''}
+      </div>
+    </div>
+  `;
+
+  // Render chart
+  renderChart(timestamps, quotes);
+
+  // Render news
+  renderNews(news);
+}
+
+// ── Chart ─────────────────────────────────────────────────────────────────────
+function renderChart(timestamps, quotes) {
+  const container = document.getElementById('chart-container');
+  if (!container) return;
+
+  if (chart) { chart.remove(); chart = null; }
+
+  chart = LightweightCharts.createChart(container, {
+    layout: {
+      background: { color: '#1c2128' },
+      textColor: '#8b949e',
+    },
+    grid: {
+      vertLines: { color: '#21262d' },
+      horzLines: { color: '#21262d' },
+    },
+    crosshair: {
+      mode: LightweightCharts.CrosshairMode.Normal,
+    },
+    rightPriceScale: { borderColor: '#30363d' },
+    timeScale: {
+      borderColor: '#30363d',
+      timeVisible: true,
+    },
+    width: container.offsetWidth,
+    height: container.offsetHeight || 340,
+  });
+
+  // Candlestick series
+  candleSeries = chart.addCandlestickSeries({
+    upColor: '#3fb950',
+    downColor: '#f85149',
+    borderUpColor: '#3fb950',
+    borderDownColor: '#f85149',
+    wickUpColor: '#3fb950',
+    wickDownColor: '#f85149',
+  });
+
+  // Volume series
+  const volSeries = chart.addHistogramSeries({
+    color: '#58a6ff',
+    priceFormat: { type: 'volume' },
+    priceScaleId: 'vol',
+    scaleMargins: { top: 0.85, bottom: 0 },
+  });
+
+  const candles = [];
+  const volData = [];
+  if (timestamps && quotes.open) {
+    for (let i = 0; i < timestamps.length; i++) {
+      const t = timestamps[i];
+      const o = quotes.open[i], h = quotes.high[i], l = quotes.low[i], c = quotes.close[i];
+      if (o == null || h == null || l == null || c == null) continue;
+      const day = new Date(t * 1000);
+      const dateStr = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
+      candles.push({ time: dateStr, open: o, high: h, low: l, close: c });
+      volData.push({ time: dateStr, value: quotes.volume[i] || 0, color: c >= o ? 'rgba(63,185,80,0.5)' : 'rgba(248,81,73,0.5)' });
+    }
+  }
+
+  candleSeries.setData(candles);
+  volSeries.setData(volData);
+  chart.timeScale().fitContent();
+
+  // Resize observer
+  const ro = new ResizeObserver(() => {
+    if (chart && container.offsetWidth > 0) {
+      chart.applyOptions({ width: container.offsetWidth, height: container.offsetHeight || 340 });
+    }
+  });
+  ro.observe(container);
+}
+
+function changePeriod(period) {
+  currentPeriod = period;
+  if (currentSymbol) loadStock(currentSymbol);
+}
+
+// ── News & Sentiment ──────────────────────────────────────────────────────────
+const POS_WORDS = ['上漲','漲','突破','成長','獲利','創新高','買入','買進','強勢','利多','增加','增長','看好','樂觀','利潤','盈餘','超預期','大漲','飆漲','反彈'];
+const NEG_WORDS = ['下跌','跌','虧損','警示','賣出','賣壓','壓力','危機','下修','衰退','衝擊','虧損','下滑','暴跌','崩跌','利空','縮水','虧損','萎縮','悲觀'];
+
+function analyzeSentiment(text) {
+  if (!text) return 0;
+  let score = 0;
+  POS_WORDS.forEach(w => { if (text.includes(w)) score += 1; });
+  NEG_WORDS.forEach(w => { if (text.includes(w)) score -= 1; });
+  return score;
+}
+
+function getSentimentLabel(score) {
+  if (score >= 2) return { label: '強烈看多', cls: 'positive', emoji: '🚀' };
+  if (score === 1) return { label: '偏多', cls: 'positive', emoji: '📈' };
+  if (score === -1) return { label: '偏空', cls: 'negative', emoji: '📉' };
+  if (score <= -2) return { label: '強烈看空', cls: 'negative', emoji: '⚠️' };
+  return { label: '中性', cls: 'neutral', emoji: '➡️' };
+}
+
+function renderNews(news) {
+  const list = document.getElementById('newsList');
+  const gaugeWrap = document.getElementById('sentGaugeWrap');
+  const breakdown = document.getElementById('sentBreakdown');
+  if (!list) return;
+
+  let posCount = 0, negCount = 0, neuCount = 0;
+  let totalScore = 0;
+
+  if (news.length === 0) {
+    list.innerHTML = '<div style="color:var(--muted);text-align:center;padding:30px">暫無新聞資料</div>';
+  } else {
+    list.innerHTML = news.slice(0, 10).map(n => {
+      const title = n.title || '';
+      const score = analyzeSentiment(title);
+      totalScore += score;
+      const sent = getSentimentLabel(score);
+      if (sent.cls === 'positive') posCount++;
+      else if (sent.cls === 'negative') negCount++;
+      else neuCount++;
+
+      const ts = n.providerPublishTime ? new Date(n.providerPublishTime * 1000) : null;
+      const timeStr = ts ? formatRelativeTime(ts) : '';
+      const url = n.link || n.clickThroughUrl?.url || '#';
+
+      return `
+        <a class="news-item" href="${escH(url)}" target="_blank" rel="noopener">
+          <div class="news-meta">
+            <span class="news-source">${escH(n.publisher || 'News')}</span>
+            <span class="news-time">${timeStr}</span>
+            <span class="sentiment-badge ${sent.cls}">${sent.emoji} ${sent.label}</span>
+          </div>
+          <div class="news-title">${escH(title)}</div>
+        </a>`;
+    }).join('');
+  }
+
+  // Sentiment gauge
+  const total = news.length || 1;
+  const normScore = Math.max(-1, Math.min(1, totalScore / (total * 2)));
+  const pct = ((normScore + 1) / 2 * 100).toFixed(1);
+  const displayScore = Math.round((normScore + 1) / 2 * 100);
+  const scoreColor = normScore > 0.2 ? 'var(--green)' : normScore < -0.2 ? 'var(--red)' : 'var(--yellow)';
+  const scoreLabel = normScore > 0.3 ? '偏多氣氛' : normScore < -0.3 ? '偏空氣氛' : '中性觀望';
+
+  gaugeWrap.innerHTML = `
+    <div class="gauge-bar">
+      <div class="gauge-cursor" style="left:${pct}%"></div>
+    </div>
+    <div class="gauge-labels"><span>極度看空</span><span>中性</span><span>極度看多</span></div>
+    <div class="sent-score-val" style="color:${scoreColor}">${displayScore}</div>
+    <div class="sent-score-label">${scoreLabel}（基於 ${news.length} 則新聞）</div>
+  `;
+
+  breakdown.innerHTML = `
+    <div class="sent-seg">
+      <div class="sent-seg-val" style="color:var(--green)">${posCount}</div>
+      <div class="sent-seg-label">看多訊號</div>
+    </div>
+    <div class="sent-seg">
+      <div class="sent-seg-val" style="color:var(--muted)">${neuCount}</div>
+      <div class="sent-seg-label">中性</div>
+    </div>
+    <div class="sent-seg">
+      <div class="sent-seg-val" style="color:var(--red)">${negCount}</div>
+      <div class="sent-seg-label">看空訊號</div>
+    </div>
+  `;
+}
+
+// ── UI states ─────────────────────────────────────────────────────────────────
+function showLoading() {
+  document.getElementById('mainContent').innerHTML = `
+    <div style="grid-column:1/-1">
+      <div class="loading">
+        <div class="spinner"></div>
+        <div>正在載入 ${currentSymbol} 的資料...</div>
+      </div>
+    </div>`;
+}
+
+function showError(msg) {
+  document.getElementById('mainContent').innerHTML = `
+    <div style="grid-column:1/-1">
+      <div class="error-msg">
+        <div style="font-size:32px;margin-bottom:12px">⚠️</div>
+        <div style="font-weight:600;margin-bottom:8px">${escH(msg)}</div>
+        <div style="color:var(--muted);font-size:12px">請確認網路連線，或嘗試其他代碼</div>
+      </div>
+    </div>`;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function escH(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fmt(n) {
+  if (n == null || isNaN(n)) return '--';
+  return Number(n).toLocaleString('zh-TW', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtCap(n) {
+  if (!n) return '--';
+  if (n >= 1e12) return (n/1e12).toFixed(2) + ' 兆';
+  if (n >= 1e8) return (n/1e8).toFixed(1) + ' 億';
+  if (n >= 1e4) return (n/1e4).toFixed(1) + ' 萬';
+  return n.toLocaleString();
+}
+function fmtVol(n) {
+  if (!n) return '--';
+  if (n >= 1e8) return (n/1e8).toFixed(2) + ' 億';
+  if (n >= 1e4) return (n/1e4).toFixed(0) + ' 萬';
+  return n.toLocaleString();
+}
+function formatTime(ts) {
+  if (!ts) return '--';
+  const d = new Date(ts * 1000);
+  return d.toLocaleString('zh-TW', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+function formatRelativeTime(d) {
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return '剛剛';
+  if (diff < 3600) return Math.floor(diff/60) + ' 分鐘前';
+  if (diff < 86400) return Math.floor(diff/3600) + ' 小時前';
+  return Math.floor(diff/86400) + ' 天前';
+}
+</script>
+</body>
+</html>
