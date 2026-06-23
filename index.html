@@ -3,999 +3,671 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>台股即時儀表板</title>
+<title>台股 Radar</title>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 <style>
-  :root {
-    --bg: #0d1117;
-    --bg2: #161b22;
-    --bg3: #1c2128;
-    --border: #30363d;
-    --text: #e6edf3;
-    --muted: #8b949e;
-    --accent: #58a6ff;
-    --green: #3fb950;
-    --red: #f85149;
-    --yellow: #e3b341;
-    --purple: #bc8cff;
-  }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans TC', 'PingFang TC', sans-serif;
-    min-height: 100vh;
-    font-size: 14px;
-  }
-  /* Header */
-  .header {
-    background: var(--bg2);
-    border-bottom: 1px solid var(--border);
-    padding: 14px 24px;
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-  }
-  .logo {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--accent);
-    letter-spacing: -0.5px;
-    white-space: nowrap;
-  }
-  .logo span { color: var(--text); }
-  .search-wrap {
-    display: flex;
-    gap: 8px;
-    flex: 1;
-    max-width: 480px;
-  }
-  .search-wrap input {
-    flex: 1;
-    background: var(--bg3);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text);
-    padding: 8px 14px;
-    font-size: 14px;
-    outline: none;
-    transition: border-color 0.2s;
-  }
-  .search-wrap input:focus { border-color: var(--accent); }
-  .search-wrap input::placeholder { color: var(--muted); }
-  .btn {
-    background: var(--accent);
-    color: #0d1117;
-    border: none;
-    border-radius: 8px;
-    padding: 8px 18px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: opacity 0.2s;
-    white-space: nowrap;
-  }
-  .btn:hover { opacity: 0.85; }
-  .btn:disabled { opacity: 0.4; cursor: default; }
-  .watchlist-bar {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .watch-chip {
-    background: var(--bg3);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 4px 12px;
-    font-size: 12px;
-    cursor: pointer;
-    transition: all 0.2s;
-    color: var(--muted);
-  }
-  .watch-chip:hover, .watch-chip.active {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  /* Main layout */
-  .main {
-    padding: 20px 24px;
-    display: grid;
-    grid-template-columns: 340px 1fr;
-    grid-template-rows: auto auto;
-    gap: 16px;
-  }
-  /* Cards */
-  .card {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 20px;
-  }
-  .card-title {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    color: var(--muted);
-    margin-bottom: 14px;
-  }
-  /* Stock info card */
-  .stock-card {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .stock-header {
-    margin-bottom: 16px;
-  }
-  .stock-code {
-    font-size: 12px;
-    color: var(--muted);
-    margin-bottom: 2px;
-  }
-  .stock-name {
-    font-size: 22px;
-    font-weight: 700;
-    line-height: 1.2;
-  }
-  .price-block {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    margin: 12px 0;
-  }
-  .price-main {
-    font-size: 42px;
-    font-weight: 700;
-    letter-spacing: -1px;
-    line-height: 1;
-  }
-  .price-change {
-    font-size: 16px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 6px;
-  }
-  .price-change.up { background: rgba(63,185,80,0.15); color: var(--green); }
-  .price-change.down { background: rgba(248,81,73,0.15); color: var(--red); }
-  .price-change.flat { background: rgba(139,148,158,0.15); color: var(--muted); }
-  .price-time {
-    font-size: 11px;
-    color: var(--muted);
-    margin-bottom: 16px;
-  }
-  .metrics-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .metric-item {
-    background: var(--bg3);
-    border-radius: 8px;
-    padding: 10px 12px;
-  }
-  .metric-label {
-    font-size: 11px;
-    color: var(--muted);
-    margin-bottom: 4px;
-  }
-  .metric-value {
-    font-size: 15px;
-    font-weight: 600;
-  }
-  .metric-value.green { color: var(--green); }
-  .metric-value.red { color: var(--red); }
-  .divider {
-    height: 1px;
-    background: var(--border);
-    margin: 16px 0;
-  }
-  .ohlc-row {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 8px;
-  }
-  .ohlc-item { text-align: center; }
-  .ohlc-label { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
-  .ohlc-val { font-size: 13px; font-weight: 500; }
-  /* Chart card */
-  .chart-card {
-    grid-column: 2;
-    grid-row: 1;
-    display: flex;
-    flex-direction: column;
-  }
-  .chart-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 14px;
-  }
-  .period-btns {
-    display: flex;
-    gap: 4px;
-  }
-  .period-btn {
-    background: none;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--muted);
-    padding: 4px 10px;
-    font-size: 12px;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .period-btn:hover, .period-btn.active {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: rgba(88,166,255,0.1);
-  }
-  #chart-container {
-    flex: 1;
-    min-height: 320px;
-    border-radius: 8px;
-    overflow: hidden;
-  }
-  /* News card */
-  .news-card {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    display: grid;
-    grid-template-columns: 1fr 320px;
-    gap: 20px;
-  }
-  .news-list { display: flex; flex-direction: column; gap: 10px; }
-  .news-item {
-    background: var(--bg3);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px;
-    cursor: pointer;
-    transition: border-color 0.2s;
-    text-decoration: none;
-    display: block;
-  }
-  .news-item:hover { border-color: var(--accent); }
-  .news-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-    flex-wrap: wrap;
-  }
-  .news-source {
-    font-size: 11px;
-    color: var(--accent);
-    font-weight: 600;
-    text-transform: uppercase;
-  }
-  .news-time { font-size: 11px; color: var(--muted); }
-  .sentiment-badge {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 20px;
-    margin-left: auto;
-  }
-  .sentiment-badge.positive { background: rgba(63,185,80,0.2); color: var(--green); }
-  .sentiment-badge.negative { background: rgba(248,81,73,0.2); color: var(--red); }
-  .sentiment-badge.neutral { background: rgba(139,148,158,0.15); color: var(--muted); }
-  .news-title {
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.5;
-    color: var(--text);
-  }
-  /* Sentiment summary */
-  .sentiment-summary { }
-  .sent-meter {
-    background: var(--bg3);
-    border-radius: 10px;
-    padding: 16px;
-    margin-bottom: 14px;
-  }
-  .sent-meter-title {
-    font-size: 12px;
-    color: var(--muted);
-    margin-bottom: 12px;
-    font-weight: 600;
-  }
-  .gauge-wrap {
-    position: relative;
-    text-align: center;
-    margin: 8px 0 16px;
-  }
-  .gauge-bar {
-    height: 8px;
-    background: linear-gradient(to right, var(--red), var(--yellow), var(--green));
-    border-radius: 4px;
-    margin-bottom: 8px;
-    position: relative;
-  }
-  .gauge-cursor {
-    position: absolute;
-    top: -4px;
-    width: 16px;
-    height: 16px;
-    background: white;
-    border: 2px solid var(--bg3);
-    border-radius: 50%;
-    transform: translateX(-50%);
-    transition: left 0.5s ease;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-  }
-  .gauge-labels {
-    display: flex;
-    justify-content: space-between;
-    font-size: 10px;
-    color: var(--muted);
-  }
-  .sent-score-val {
-    font-size: 28px;
-    font-weight: 700;
-    text-align: center;
-    margin: 8px 0 4px;
-  }
-  .sent-score-label {
-    font-size: 12px;
-    text-align: center;
-    color: var(--muted);
-    margin-bottom: 12px;
-  }
-  .sent-breakdown {
-    display: flex;
-    gap: 8px;
-  }
-  .sent-seg {
-    flex: 1;
-    text-align: center;
-    background: var(--bg3);
-    border-radius: 8px;
-    padding: 8px;
-  }
-  .sent-seg-val { font-size: 18px; font-weight: 700; }
-  .sent-seg-label { font-size: 10px; color: var(--muted); margin-top: 2px; }
-  /* Loading / error states */
-  .loading {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 60px 20px;
-    color: var(--muted);
-    gap: 14px;
-  }
-  .spinner {
-    width: 32px;
-    height: 32px;
-    border: 3px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .error-msg {
-    text-align: center;
-    padding: 40px 20px;
-    color: var(--red);
-  }
-  .empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 80px 40px;
-    color: var(--muted);
-    text-align: center;
-    gap: 12px;
-  }
-  .empty-icon { font-size: 48px; }
-  .empty-title { font-size: 18px; font-weight: 600; color: var(--text); }
-  .empty-sub { font-size: 13px; }
-  .quick-stocks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: center;
-    margin-top: 8px;
-  }
-  .quick-stock-btn {
-    background: var(--bg3);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text);
-    padding: 6px 14px;
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .quick-stock-btn:hover { border-color: var(--accent); color: var(--accent); }
-  .tag-row {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-top: 10px;
-  }
-  .industry-tag {
-    background: rgba(88,166,255,0.1);
-    border: 1px solid rgba(88,166,255,0.3);
-    color: var(--accent);
-    border-radius: 20px;
-    padding: 3px 10px;
-    font-size: 11px;
-  }
-  .update-time {
-    font-size: 11px;
-    color: var(--muted);
-    margin-left: auto;
-  }
-  /* Scrollbar */
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-  @media (max-width: 900px) {
-    .main { grid-template-columns: 1fr; }
-    .stock-card, .chart-card { grid-column: 1; }
-    .chart-card { grid-row: 2; }
-    .news-card { grid-column: 1; grid-row: 3; grid-template-columns: 1fr; }
-  }
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#131722;--bg2:#1e222d;--bg3:#2a2e39;--bg4:#363a45;
+  --border:#363a45;--text:#d1d4dc;--muted:#787b86;
+  --accent:#2962ff;--green:#26a69a;--red:#ef5350;--yellow:#f5c518;
+  --sw:240px;--nw:288px;--hh:48px;
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans TC',sans-serif;font-size:13px;line-height:1.4}
+
+/* Header */
+.hdr{height:var(--hh);background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 12px;gap:10px;flex-shrink:0;z-index:100}
+.logo{font-size:15px;font-weight:700;color:var(--accent);white-space:nowrap;letter-spacing:-.3px}
+.logo span{color:var(--text)}
+.sbox{display:flex;align-items:center;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:0 10px;gap:6px;flex:1;max-width:300px;height:32px;transition:border-color .15s}
+.sbox:focus-within{border-color:var(--accent)}
+.sbox input{background:none;border:none;color:var(--text);font-size:13px;outline:none;width:100%}
+.sbox input::placeholder{color:var(--muted)}
+.sbtn{background:var(--accent);color:#fff;border:none;border-radius:5px;padding:0 14px;height:30px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:opacity .15s}
+.sbtn:hover{opacity:.85}
+.hdr-r{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);white-space:nowrap}
+.mdot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* Workspace */
+.ws{display:flex;height:calc(100vh - var(--hh));overflow:hidden}
+
+/* ── Sidebar ── */
+.sb{width:var(--sw);background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;transition:transform .2s}
+.gtabs-wrap{padding:8px 8px 0;border-bottom:1px solid var(--border)}
+.gtabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding-bottom:6px}
+.gtabs::-webkit-scrollbar{display:none}
+.gtab{background:none;border:none;color:var(--muted);padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;font-weight:500;white-space:nowrap;transition:all .15s}
+.gtab:hover{background:var(--bg3);color:var(--text)}
+.gtab.on{background:var(--bg3);color:var(--text);font-weight:700}
+.gtab-add{background:none;border:none;color:var(--muted);padding:4px 8px;border-radius:4px;cursor:pointer;font-size:15px;line-height:1;transition:all .15s}
+.gtab-add:hover{color:var(--text);background:var(--bg3)}
+.gacts{display:flex;gap:2px;padding:4px 6px 6px}
+.gact{font-size:11px;color:var(--muted);background:none;border:none;cursor:pointer;padding:2px 6px;border-radius:3px}
+.gact:hover{color:var(--text);background:var(--bg3)}
+.gact.del:hover{color:var(--red)}
+.addrow{padding:6px 8px;display:flex;gap:4px;border-bottom:1px solid var(--border)}
+.addinput{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:5px 8px;font-size:12px;outline:none;transition:border-color .15s}
+.addinput:focus{border-color:var(--accent)}
+.addinput::placeholder{color:var(--muted)}
+.addbtn{background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:5px 10px;font-size:14px;cursor:pointer;transition:all .15s}
+.addbtn:hover{border-color:var(--accent);color:var(--accent)}
+.slist{flex:1;overflow-y:auto;padding:4px 0}
+.slist::-webkit-scrollbar{width:3px}
+.slist::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+.scard{display:flex;align-items:center;padding:8px 10px 8px 12px;cursor:pointer;transition:background .1s;border-left:2px solid transparent;gap:6px}
+.scard:hover{background:var(--bg3)}
+.scard.on{background:rgba(41,98,255,.1);border-left-color:var(--accent)}
+.scard-l{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.scard-code{font-weight:700;font-size:13px;color:var(--text)}
+.scard-name{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px}
+.scard-r{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0}
+.scard-price{font-weight:600;font-size:13px}
+.scard-chg{font-size:11px;font-weight:500}
+.scard-chg.up{color:var(--green)}.scard-chg.dn{color:var(--red)}.scard-chg.fl{color:var(--muted)}
+.sdel{opacity:0;font-size:13px;color:var(--muted);padding:2px 3px;border-radius:3px;cursor:pointer;flex-shrink:0}
+.scard:hover .sdel{opacity:1}
+.sdel:hover{color:var(--red);background:rgba(239,83,80,.1)}
+.sb-empty{padding:24px 16px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}
+.shimmer{height:44px;margin:4px 8px;border-radius:6px;background:linear-gradient(90deg,var(--bg3) 25%,var(--bg4) 50%,var(--bg3) 75%);background-size:200% 100%;animation:shim 1.2s infinite}
+@keyframes shim{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* ── Main Panel ── */
+.mp{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.shdr{padding:10px 16px 8px;border-bottom:1px solid var(--border);background:var(--bg2);flex-shrink:0}
+.shdr-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.stitle{display:flex;flex-direction:column;gap:2px}
+.sexch{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.sname{font-size:20px;font-weight:700;line-height:1.2}
+.sprice-row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sprice{font-size:30px;font-weight:700;letter-spacing:-.5px;line-height:1}
+.schg{font-size:13px;font-weight:600;padding:3px 8px;border-radius:4px}
+.schg.up{background:rgba(38,166,154,.15);color:var(--green)}
+.schg.dn{background:rgba(239,83,80,.15);color:var(--red)}
+.schg.fl{background:rgba(120,123,134,.15);color:var(--muted)}
+.stime{font-size:11px;color:var(--muted)}
+.shdr-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.btn-wl{background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:5px 12px;font-size:12px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.btn-wl:hover{border-color:var(--accent);color:var(--accent)}
+.btn-wl.on{border-color:var(--green);color:var(--green);background:rgba(38,166,154,.1)}
+.ohlc{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.ohlc span{color:var(--text);font-weight:500;margin-left:3px}
+
+/* Chart */
+.ctoolbar{padding:7px 16px;display:flex;align-items:center;gap:6px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0}
+.pbtn{background:none;border:none;color:var(--muted);padding:3px 8px;border-radius:4px;font-size:12px;font-weight:500;cursor:pointer;transition:all .15s}
+.pbtn:hover{color:var(--text);background:var(--bg3)}
+.pbtn.on{color:var(--accent);background:rgba(41,98,255,.12)}
+.csep{width:1px;height:14px;background:var(--border);margin:0 3px}
+#chartEl{flex:1;min-height:0}
+.carea{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+/* Metrics */
+.mstrip{padding:9px 16px;background:var(--bg2);border-top:1px solid var(--border);display:flex;gap:14px;flex-wrap:wrap;flex-shrink:0}
+.met{display:flex;flex-direction:column;gap:2px;min-width:72px}
+.met-l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.met-v{font-size:13px;font-weight:600}
+.met-v.g{color:var(--green)}.met-v.r{color:var(--red)}
+
+/* States */
+.estate{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:40px;color:var(--muted)}
+.eicon{font-size:36px}
+.etitle{font-size:16px;font-weight:700;color:var(--text)}
+.esub{font-size:12px;line-height:1.6;max-width:260px}
+.qchips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
+.qchip{background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:5px 12px;font-size:12px;cursor:pointer;transition:all .15s}
+.qchip:hover{border-color:var(--accent);color:var(--accent)}
+.lstate{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted)}
+.spin{width:26px;height:26px;border:2px solid var(--bg4);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── News Panel ── */
+.np{width:var(--nw);background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+.np-hdr{padding:9px 12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);border-bottom:1px solid var(--border);flex-shrink:0}
+.sent-box{padding:10px 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.sent-lbl{font-size:10px;color:var(--muted);font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
+.sent-gauge{position:relative;height:6px;background:linear-gradient(to right,var(--red),var(--yellow),var(--green));border-radius:3px;margin-bottom:5px}
+.sent-cur{position:absolute;top:-5px;width:14px;height:14px;background:#fff;border:2px solid var(--bg2);border-radius:50%;transform:translateX(-50%);transition:left .6s cubic-bezier(.34,1.56,.64,1);box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.sent-glbls{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:8px}
+.sent-score{text-align:center;font-size:22px;font-weight:700;margin-bottom:2px}
+.sent-slbl{text-align:center;font-size:11px;color:var(--muted);margin-bottom:10px}
+.sent-row{display:flex;gap:5px}
+.sseg{flex:1;background:var(--bg3);border-radius:5px;padding:6px 4px;text-align:center}
+.sseg-v{font-size:16px;font-weight:700}
+.sseg-l{font-size:10px;color:var(--muted);margin-top:1px}
+.nscroll{flex:1;overflow-y:auto;padding:2px 0}
+.nscroll::-webkit-scrollbar{width:3px}
+.nscroll::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+.nitem{display:block;padding:9px 12px;border-bottom:1px solid rgba(54,58,69,.4);text-decoration:none;transition:background .1s}
+.nitem:hover{background:var(--bg3)}
+.nmeta{display:flex;align-items:center;gap:5px;margin-bottom:4px;flex-wrap:wrap}
+.nsrc{font-size:10px;color:var(--accent);font-weight:700;text-transform:uppercase}
+.ntime{font-size:10px;color:var(--muted)}
+.sbadge{font-size:10px;font-weight:600;padding:1px 6px;border-radius:10px;margin-left:auto;white-space:nowrap}
+.sbadge.pos{background:rgba(38,166,154,.2);color:var(--green)}
+.sbadge.neg{background:rgba(239,83,80,.2);color:var(--red)}
+.sbadge.neu{background:rgba(120,123,134,.15);color:var(--muted)}
+.ntxt{font-size:12px;color:var(--text);line-height:1.5}
+.nempty{padding:24px 12px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6}
+
+/* Mobile */
+.mbnav{display:none;position:fixed;bottom:0;left:0;right:0;height:50px;background:var(--bg2);border-top:1px solid var(--border);z-index:150}
+.mbtab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--muted);font-size:10px;cursor:pointer;border:none;background:none;transition:color .15s}
+.mbtab.on{color:var(--accent)}
+.mbtab-icon{font-size:16px;line-height:1}
+@media(max-width:768px){
+  .sb{display:none;position:fixed;top:var(--hh);left:0;bottom:50px;z-index:200;width:80vw;max-width:280px;box-shadow:4px 0 20px rgba(0,0,0,.6)}
+  .sb.show{display:flex}
+  .np{display:none;position:fixed;top:var(--hh);right:0;bottom:50px;z-index:200;width:90vw;max-width:300px;box-shadow:-4px 0 20px rgba(0,0,0,.6)}
+  .np.show{display:flex}
+  .mbnav{display:flex}
+  .mp{padding-bottom:50px}
+  .sname{font-size:17px}
+  .sprice{font-size:24px}
+}
+
+/* Modal */
+.moverlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:300}
+.mbox{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:20px;width:300px;max-width:90vw}
+.mbox-title{font-size:15px;font-weight:700;margin-bottom:14px}
+.minput{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 12px;font-size:14px;outline:none;margin-bottom:14px}
+.minput:focus{border-color:var(--accent)}
+.mbtns{display:flex;gap:8px;justify-content:flex-end}
+.mbtn{padding:7px 18px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;border:none}
+.mbtn.p{background:var(--accent);color:#fff}
+.mbtn.s{background:var(--bg3);color:var(--text)}
+
+/* Context menu */
+.cmenu{position:fixed;background:var(--bg2);border:1px solid var(--border);border-radius:7px;padding:4px 0;min-width:150px;z-index:400;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+.citem{padding:7px 14px;font-size:13px;cursor:pointer;transition:background .1s;display:flex;align-items:center;gap:8px}
+.citem:hover{background:var(--bg3)}
+.citem.d{color:var(--red)}
+.citem.d:hover{background:rgba(239,83,80,.1)}
 </style>
 </head>
 <body>
 
-<div class="header">
+<header class="hdr">
   <div class="logo">台股<span>Radar</span></div>
-  <div class="search-wrap">
-    <input type="text" id="searchInput" placeholder="輸入股票代碼（如 2330、2454）" maxlength="10" />
-    <button class="btn" id="searchBtn" onclick="searchStock()">查詢</button>
+  <div class="sbox">
+    <span style="color:var(--muted);font-size:13px">🔍</span>
+    <input type="text" id="si" placeholder="輸入股票代碼（如 2330）" maxlength="10" />
   </div>
-  <div class="watchlist-bar" id="watchlistBar">
-    <span style="font-size:11px;color:var(--muted);white-space:nowrap">常用：</span>
+  <button class="sbtn" onclick="doSearch()">查詢</button>
+  <div class="hdr-r"><div class="mdot"></div>台灣股市</div>
+</header>
+
+<div class="ws">
+  <!-- Sidebar -->
+  <aside class="sb" id="sb">
+    <div class="gtabs-wrap">
+      <div class="gtabs" id="gtabs"></div>
+      <div class="gacts" id="gacts"></div>
+    </div>
+    <div class="addrow">
+      <input class="addinput" id="ai" placeholder="代碼加入自選" maxlength="8" />
+      <button class="addbtn" onclick="addToGroup()">＋</button>
+    </div>
+    <div class="slist" id="slist"></div>
+  </aside>
+
+  <!-- Main -->
+  <div class="mp" id="mp">
+    <div id="shdra"></div>
+    <div class="carea" id="carea"></div>
+    <div id="metra"></div>
   </div>
+
+  <!-- News -->
+  <aside class="np" id="np">
+    <div class="np-hdr">相關新聞</div>
+    <div class="sent-box" id="sentbox"><div class="nempty">查詢股票後顯示情緒分析</div></div>
+    <div class="nscroll" id="nlist"><div class="nempty">查詢股票後顯示相關新聞</div></div>
+  </aside>
 </div>
 
-<div class="main" id="mainContent">
-  <!-- Empty state -->
-  <div style="grid-column:1/-1;" id="emptyState">
-    <div class="empty-state">
-      <div class="empty-icon">📈</div>
-      <div class="empty-title">台股即時資訊儀表板</div>
-      <div class="empty-sub">輸入台灣股票代碼開始查詢即時股價、K線走勢、財務數據與相關新聞</div>
-      <div class="quick-stocks">
-        <button class="quick-stock-btn" onclick="loadStock('2330')">2330 台積電</button>
-        <button class="quick-stock-btn" onclick="loadStock('2317')">2317 鴻海</button>
-        <button class="quick-stock-btn" onclick="loadStock('2454')">2454 聯發科</button>
-        <button class="quick-stock-btn" onclick="loadStock('2308')">2308 台達電</button>
-        <button class="quick-stock-btn" onclick="loadStock('2412')">2412 中華電</button>
-        <button class="quick-stock-btn" onclick="loadStock('2881')">2881 富邦金</button>
-      </div>
-    </div>
-  </div>
-</div>
+<nav class="mbnav" id="mbnav">
+  <button class="mbtab" onclick="toggleMob('sb')"><span class="mbtab-icon">☆</span>自選</button>
+  <button class="mbtab on"><span class="mbtab-icon">📊</span>行情</button>
+  <button class="mbtab" onclick="toggleMob('np')"><span class="mbtab-icon">📰</span>新聞</button>
+</nav>
 
 <script>
-// ── Config ──────────────────────────────────────────────────────────────────
-const PROXY = 'https://corsproxy.io/?';
-const WATCHLIST = ['2330','2317','2454','2308','2412'];
-let currentSymbol = null;
-let chart = null;
-let candleSeries = null;
-let currentPeriod = '3mo';
+// ─── Config ──────────────────────────────────────────────────────────────────
+const P1 = 'https://corsproxy.io/?';
+const P2 = 'https://api.allorigins.win/get?url=';
+const CACHE = new Map();
+const TTL = 5 * 60 * 1000;
+const SK = 'twradar_v4';
+let sym = null, period = '3mo', lc = null, abrt = null;
 
-// ── Watchlist ────────────────────────────────────────────────────────────────
-function renderWatchlist() {
-  const bar = document.getElementById('watchlistBar');
-  bar.innerHTML = '<span style="font-size:11px;color:var(--muted);white-space:nowrap">常用：</span>';
-  WATCHLIST.forEach(code => {
-    const chip = document.createElement('div');
-    chip.className = 'watch-chip' + (code === currentSymbol ? ' active' : '');
-    chip.textContent = code;
-    chip.onclick = () => loadStock(code);
-    bar.appendChild(chip);
-  });
+// ─── Watchlist state ─────────────────────────────────────────────────────────
+const DEFS = [
+  { n:'自選一', s:['2330','2317','2454'] },
+  { n:'自選二', s:['2308','2412','2881'] },
+  { n:'熱門',   s:['2330','2317','2454','2308','2412','2882','3008','2303','2382','6505'], ro:true },
+];
+let gi = 0;
+let gs = (() => { try { const d = localStorage.getItem(SK); if (d) return JSON.parse(d); } catch(_){} return DEFS.map(g=>({...g,s:[...g.s]})); })();
+
+function save() { try { localStorage.setItem(SK, JSON.stringify(gs)); } catch(_){} }
+
+// ─── Cache ───────────────────────────────────────────────────────────────────
+const cg = k => { const e=CACHE.get(k); return e&&Date.now()-e.t<TTL?e.v:null; };
+const cs = (k,v) => CACHE.set(k,{v,t:Date.now()});
+
+// ─── HTTP ────────────────────────────────────────────────────────────────────
+async function fj(url, sig) {
+  const o = sig ? {signal:sig} : {};
+  try { const r=await fetch(url,{...o,headers:{Accept:'application/json'}}); if(r.ok) return r.json(); } catch(_){}
+  try { const r=await fetch(P1+encodeURIComponent(url),o); if(r.ok) return r.json(); } catch(_){}
+  try { const r=await fetch(P2+encodeURIComponent(url),o); if(!r.ok) throw 0; const d=await r.json(); return JSON.parse(d.contents); } catch(_){}
+  throw new Error('fail');
 }
-renderWatchlist();
 
-// ── Search ───────────────────────────────────────────────────────────────────
-document.getElementById('searchInput').addEventListener('keydown', e => {
-  if (e.key === 'Enter') searchStock();
-});
-function searchStock() {
-  const val = document.getElementById('searchInput').value.trim();
-  if (val) loadStock(val);
+async function frss(url) {
+  let x = null;
+  try { const r=await fetch(P2+encodeURIComponent(url)); const d=await r.json(); x=d.contents; } catch(_){}
+  if (!x) { try { const r=await fetch(P1+encodeURIComponent(url)); x=await r.text(); } catch(_){} }
+  if (!x) return [];
+  try {
+    const doc=new DOMParser().parseFromString(x,'text/xml');
+    return Array.from(doc.querySelectorAll('item')).map(el=>{
+      const g=t=>el.querySelector(t)?.textContent?.trim()||'';
+      return { title:g('title'), link:g('link')||el.querySelector('guid')?.textContent?.trim()||'',
+        publisher:el.querySelector('source')?.textContent?.trim()||'Yahoo Finance',
+        providerPublishTime:Math.floor(new Date(g('pubDate')||Date.now()).getTime()/1000) };
+    }).filter(n=>n.title);
+  } catch(_){ return []; }
 }
 
-// ── Fetch with CORS handling ──────────────────────────────────────────────────
-async function fetchJSON(url) {
-  const attempts = [
-    () => fetch(url, { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(5000) }),
-    () => fetch(PROXY + encodeURIComponent(url), { signal: AbortSignal.timeout(8000) }),
-    () => fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(8000) })
-      .then(async r => { const d = await r.json(); return new Response(d.contents, { status: 200 }); }),
-  ];
-  for (const attempt of attempts) {
+// ─── Batch quote (fast sidebar update) ───────────────────────────────────────
+async function bq(codes) {
+  const url=`https://query1.finance.yahoo.com/v7/finance/quote?symbols=${codes.map(c=>c+'.TW').join(',')}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,shortName`;
+  try {
+    const d=await fj(url);
+    const m={};
+    (d?.quoteResponse?.result||[]).forEach(q=>{
+      const c=q.symbol.replace(/\.(TW|TWO)$/i,'');
+      m[c]={price:q.regularMarketPrice,chg:q.regularMarketChange,pct:q.regularMarketChangePercent,name:q.shortName||c};
+    });
+    return m;
+  } catch(_){ return {}; }
+}
+
+// ─── Load stock ───────────────────────────────────────────────────────────────
+async function load(code, force) {
+  code = code.toUpperCase().replace(/\.(TW|TWO)$/i,'');
+  if (sym===code && !force) return;
+  sym = code;
+  if (abrt) abrt.abort();
+  abrt = new AbortController();
+  const sg = abrt.signal;
+  updateCards();
+  showLoad(code);
+  pendNews();
+
+  const syms=[`${code}.TW`,`${code}.TWO`];
+  let cd=null, us=null;
+
+  for (const s of syms) {
+    const ck=`ch_${s}_${period}`;
+    const cached=cg(ck);
+    if (cached) { cd=cached; us=s; break; }
     try {
-      const r = await attempt();
-      if (r.ok) return r.json();
-    } catch (_) {}
+      const d=await fj(`https://query1.finance.yahoo.com/v8/finance/chart/${s}?interval=1d&range=${period}&includePrePost=false`,sg);
+      if (d?.chart?.result?.[0]) { cd=d.chart.result[0]; us=s; cs(ck,cd); break; }
+    } catch(e){ if(e?.name==='AbortError') return; }
   }
-  throw new Error('API 請求失敗');
-}
 
-// ── Fetch News via RSS + fallback ─────────────────────────────────────────────
-async function fetchNews(symbol) {
-  const rssUrl = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${symbol}&region=TW&lang=zh-TW`;
+  if (!cd) { showErr(code); return; }
 
-  // Try 1: allorigins → RSS parse
-  try {
-    const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(rssUrl)}`, { signal: AbortSignal.timeout(8000) });
-    const d = await r.json();
-    if (d.contents) {
-      const items = parseRSS(d.contents);
-      if (items.length > 0) return items;
-    }
-  } catch (_) {}
+  // Render chart + header immediately
+  renderMain(cd, null, code, us);
 
-  // Try 2: corsproxy → RSS parse
-  try {
-    const r = await fetch(PROXY + encodeURIComponent(rssUrl), { signal: AbortSignal.timeout(8000) });
-    const txt = await r.text();
-    const items = parseRSS(txt);
-    if (items.length > 0) return items;
-  } catch (_) {}
+  // Financials: parallel async
+  const fck=`fn_${us}`;
+  const cfin=cg(fck);
+  if (cfin) { renderMet(cfin); }
+  else {
+    fj(`https://query1.finance.yahoo.com/v10/finance/quoteSummary/${us}?modules=summaryDetail%2CdefaultKeyStatistics%2CfinancialData%2CassetProfile`,sg)
+      .then(d=>{ cs(fck,d); if(sym===code) renderMet(d); }).catch(()=>{});
+  }
 
-  // Try 3: Yahoo Finance search API
-  try {
-    const searchUrl = `https://query2.finance.yahoo.com/v1/finance/search?q=${symbol}&newsCount=10&quotesCount=0`;
-    const d = await fetchJSON(searchUrl);
-    if (d?.news?.length) return d.news;
-  } catch (_) {}
-
-  return [];
-}
-
-function parseRSS(xml) {
-  try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xml, 'text/xml');
-    const items = Array.from(doc.querySelectorAll('item'));
-    return items.map(item => {
-      const getT = tag => item.querySelector(tag)?.textContent?.trim() || '';
-      const pubDate = getT('pubDate');
-      return {
-        title: getT('title'),
-        link: getT('link') || item.querySelector('guid')?.textContent?.trim() || '',
-        publisher: item.querySelector('source')?.textContent?.trim() || 'Yahoo Finance',
-        providerPublishTime: pubDate ? Math.floor(new Date(pubDate).getTime() / 1000) : Math.floor(Date.now() / 1000),
-      };
-    }).filter(n => n.title);
-  } catch (_) { return []; }
-}
-
-// ── Main load function ────────────────────────────────────────────────────────
-async function loadStock(code) {
-  code = code.toUpperCase().replace(/\.TW[O]?$/i, '');
-  currentSymbol = code;
-  document.getElementById('searchInput').value = code;
-  renderWatchlist();
-  showLoading();
-
-  // Try .TW first, then .TWO (OTC)
-  const symbols = [`${code}.TW`, `${code}.TWO`];
-  let data = null;
-  let usedSymbol = null;
-
-  for (const sym of symbols) {
-    try {
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=${currentPeriod}&includePrePost=false`;
-      const json = await fetchJSON(url);
-      if (json?.chart?.result?.[0]) {
-        data = json.chart.result[0];
-        usedSymbol = sym;
-        break;
+  // News: async non-blocking
+  const nck=`nw_${us}`;
+  const cnews=cg(nck);
+  if (cnews) { renderNews(cnews); }
+  else {
+    (async()=>{
+      let news=await frss(`https://feeds.finance.yahoo.com/rss/2.0/headline?s=${us}&region=TW&lang=zh-TW`);
+      if (!news.length) {
+        try { const d=await fj(`https://query2.finance.yahoo.com/v1/finance/search?q=${us}&newsCount=10&quotesCount=0`); news=d?.news||[]; } catch(_){}
       }
-    } catch (_) {}
+      cs(nck,news);
+      if (sym===code) renderNews(news);
+    })();
   }
-
-  if (!data) {
-    showError(`找不到股票代碼「${code}」，請確認代碼是否正確`);
-    return;
-  }
-
-  // Fetch financials
-  let finData = null;
-  try {
-    const finUrl = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${usedSymbol}?modules=summaryDetail%2CdefaultKeyStatistics%2CfinancialData%2CassetProfile%2CsummaryProfile`;
-    finData = await fetchJSON(finUrl);
-  } catch (_) {}
-
-  // Fetch news
-  let news = [];
-  try {
-    news = await fetchNews(usedSymbol);
-  } catch (_) {}
-
-  renderDashboard(data, finData, news, code, usedSymbol);
 }
 
-// ── Render Dashboard ──────────────────────────────────────────────────────────
-function renderDashboard(data, finData, news, code, symbol) {
-  const meta = data.meta || {};
-  const quotes = data.indicators?.quote?.[0] || {};
-  const timestamps = data.timestamp || [];
+// ─── Render ───────────────────────────────────────────────────────────────────
+function renderMain(cd, fin, code, us) {
+  const m=cd.meta||{}, q=cd.indicators?.quote?.[0]||{}, ts=cd.timestamp||[];
+  const p=m.regularMarketPrice||0, prev=m.previousClose||m.chartPreviousClose||p;
+  const chg=p-prev, pct=prev?chg/prev*100:0;
+  const up=chg>0,dn=chg<0, cls=up?'up':dn?'dn':'fl', sg=up?'+':'';
+  const pc=up?'var(--green)':dn?'var(--red)':'var(--text)';
+  const name=m.longName||m.shortName||code;
+  const inG=inGroup(code);
 
-  const price = meta.regularMarketPrice || 0;
-  const prevClose = meta.previousClose || meta.chartPreviousClose || price;
-  const change = price - prevClose;
-  const changePct = prevClose ? (change / prevClose * 100) : 0;
-  const isUp = change >= 0;
-  const isFlat = Math.abs(change) < 0.01;
-
-  const summary = finData?.quoteSummary?.result?.[0] || {};
-  const sd = summary.summaryDetail || {};
-  const ks = summary.defaultKeyStatistics || {};
-  const fd = summary.financialData || {};
-  const ap = summary.assetProfile || summary.summaryProfile || {};
-
-  const companyName = meta.longName || meta.shortName || code;
-  const industry = ap.industry || ap.sector || '';
-  const description = ap.longBusinessSummary || '';
-
-  const marketCap = sd.marketCap?.raw;
-  const peRatio = sd.trailingPE?.raw || sd.forwardPE?.raw;
-  const eps = ks.trailingEps?.raw;
-  const divYield = sd.dividendYield?.raw;
-  const pb = ks.priceToBook?.raw;
-  const roa = fd.returnOnAssets?.raw;
-  const roe = fd.returnOnEquity?.raw;
-  const vol = meta.regularMarketVolume;
-  const dayHigh = meta.regularMarketDayHigh;
-  const dayLow = meta.regularMarketDayLow;
-  const weekHigh52 = meta.fiftyTwoWeekHigh;
-  const weekLow52 = meta.fiftyTwoWeekLow;
-
-  // Build HTML
-  const mainEl = document.getElementById('mainContent');
-  mainEl.innerHTML = `
-    <!-- Stock Info -->
-    <div class="card stock-card">
-      <div class="stock-header">
-        <div class="stock-code">${symbol} · ${meta.exchangeName || 'TWSE'}</div>
-        <div class="stock-name">${escH(companyName)}</div>
-        ${industry ? `<div class="tag-row"><span class="industry-tag">${escH(industry)}</span></div>` : ''}
+  document.getElementById('shdra').innerHTML=`
+  <div class="shdr">
+    <div class="shdr-top">
+      <div class="stitle">
+        <div class="sexch">${eh(us)} · ${eh(m.exchangeName||'TWSE')}</div>
+        <div class="sname">${eh(name)}</div>
       </div>
-      <div class="price-block">
-        <div class="price-main" style="color:${isFlat?'var(--text)':isUp?'var(--green)':'var(--red)'}">${fmt(price)}</div>
-        <div class="price-change ${isFlat?'flat':isUp?'up':'down'}">
-          ${isUp&&!isFlat?'+':''}${fmt(change)} (${isUp&&!isFlat?'+':''}${changePct.toFixed(2)}%)
-        </div>
-      </div>
-      <div class="price-time">最後更新：${formatTime(meta.regularMarketTime)}</div>
-
-      <!-- OHLC -->
-      <div class="ohlc-row">
-        <div class="ohlc-item"><div class="ohlc-label">今開</div><div class="ohlc-val">${fmt(meta.regularMarketOpen)}</div></div>
-        <div class="ohlc-item"><div class="ohlc-label">今高</div><div class="ohlc-val" style="color:var(--green)">${fmt(dayHigh)}</div></div>
-        <div class="ohlc-item"><div class="ohlc-label">今低</div><div class="ohlc-val" style="color:var(--red)">${fmt(dayLow)}</div></div>
-        <div class="ohlc-item"><div class="ohlc-label">昨收</div><div class="ohlc-val">${fmt(prevClose)}</div></div>
-      </div>
-      <div class="divider"></div>
-
-      <!-- Key Metrics -->
-      <div class="card-title">財務指標</div>
-      <div class="metrics-grid">
-        <div class="metric-item">
-          <div class="metric-label">市值</div>
-          <div class="metric-value">${fmtCap(marketCap)}</div>
-        </div>
-        <div class="metric-item">
-          <div class="metric-label">本益比 P/E</div>
-          <div class="metric-value">${peRatio ? peRatio.toFixed(2) : '--'}</div>
-        </div>
-        <div class="metric-item">
-          <div class="metric-label">EPS</div>
-          <div class="metric-value ${eps>0?'green':eps<0?'red':''}">${eps ? 'NT$'+eps.toFixed(2) : '--'}</div>
-        </div>
-        <div class="metric-item">
-          <div class="metric-label">殖利率</div>
-          <div class="metric-value green">${divYield ? (divYield*100).toFixed(2)+'%' : '--'}</div>
-        </div>
-        <div class="metric-item">
-          <div class="metric-label">股價淨值比 P/B</div>
-          <div class="metric-value">${pb ? pb.toFixed(2) : '--'}</div>
-        </div>
-        <div class="metric-item">
-          <div class="metric-label">ROE</div>
-          <div class="metric-value ${roe>0?'green':roe<0?'red':''}">${roe ? (roe*100).toFixed(1)+'%' : '--'}</div>
-        </div>
-        <div class="metric-item">
-          <div class="metric-label">52週最高</div>
-          <div class="metric-value">${fmt(weekHigh52)}</div>
-        </div>
-        <div class="metric-item">
-          <div class="metric-label">52週最低</div>
-          <div class="metric-value">${fmt(weekLow52)}</div>
-        </div>
-      </div>
-      ${vol ? `<div class="divider"></div><div style="font-size:12px;color:var(--muted)">成交量：<span style="color:var(--text);font-weight:600">${fmtVol(vol)} 股</span></div>` : ''}
-    </div>
-
-    <!-- Chart -->
-    <div class="card chart-card">
-      <div class="chart-header">
-        <div class="card-title" style="margin-bottom:0">K 線走勢圖</div>
-        <div style="display:flex;align-items:center;gap:12px">
-          <div class="period-btns">
-            <button class="period-btn ${currentPeriod==='1mo'?'active':''}" onclick="changePeriod('1mo')">1M</button>
-            <button class="period-btn ${currentPeriod==='3mo'?'active':''}" onclick="changePeriod('3mo')">3M</button>
-            <button class="period-btn ${currentPeriod==='6mo'?'active':''}" onclick="changePeriod('6mo')">6M</button>
-            <button class="period-btn ${currentPeriod==='1y'?'active':''}" onclick="changePeriod('1y')">1Y</button>
-            <button class="period-btn ${currentPeriod==='2y'?'active':''}" onclick="changePeriod('2y')">2Y</button>
+      <div class="shdr-actions">
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+          <div class="sprice-row">
+            <div class="sprice" style="color:${pc}">${fmt(p)}</div>
+            <div class="schg ${cls}">${sg}${fmt(chg)} (${sg}${pct.toFixed(2)}%)</div>
           </div>
+          <div class="stime">${fmtT(m.regularMarketTime)}</div>
         </div>
-      </div>
-      <div id="chart-container"></div>
-    </div>
-
-    <!-- News + Sentiment -->
-    <div class="news-card" style="grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start">
-      <div class="card">
-        <div class="card-title">相關新聞</div>
-        <div class="news-list" id="newsList">
-          ${news.length === 0 ? '<div style="color:var(--muted);text-align:center;padding:30px">暫無新聞資料</div>' : ''}
-        </div>
-      </div>
-      <div>
-        <div class="card sent-meter">
-          <div class="sent-meter-title">市場情緒指數</div>
-          <div id="sentGaugeWrap"></div>
-          <div class="sent-breakdown" id="sentBreakdown"></div>
-        </div>
-        ${description ? `
-        <div class="card" style="margin-top:0">
-          <div class="card-title">公司簡介</div>
-          <div style="font-size:12px;color:var(--muted);line-height:1.7" id="companyDesc">
-            ${escH(description.substring(0, 280))}${description.length>280?'…':''}
-          </div>
-        </div>` : ''}
+        <button class="btn-wl ${inG?'on':''}" id="bwl" onclick="toggleWL('${code}')">
+          ${inG?'★ 已加入自選':'☆ 加入自選'}
+        </button>
       </div>
     </div>
-  `;
+    <div class="ohlc">
+      <div>開<span>${fmt(m.regularMarketOpen)}</span></div>
+      <div>高<span style="color:var(--green)">${fmt(m.regularMarketDayHigh)}</span></div>
+      <div>低<span style="color:var(--red)">${fmt(m.regularMarketDayLow)}</span></div>
+      <div>昨收<span>${fmt(prev)}</span></div>
+      <div>量<span>${fmtV(m.regularMarketVolume)}</span></div>
+      <div>52高<span>${fmt(m.fiftyTwoWeekHigh)}</span></div>
+      <div>52低<span>${fmt(m.fiftyTwoWeekLow)}</span></div>
+    </div>
+  </div>`;
 
-  // Render chart
-  renderChart(timestamps, quotes);
+  document.getElementById('carea').innerHTML=`
+  <div class="ctoolbar">
+    ${['1mo','3mo','6mo','1y','2y'].map(pp=>`<button class="pbtn ${pp===period?'on':''}" onclick="chP('${pp}')">${{
+      '1mo':'1M','3mo':'3M','6mo':'6M','1y':'1Y','2y':'2Y'}[pp]}</button>`).join('')}
+    <div class="csep"></div>
+    <span style="font-size:11px;color:var(--muted)">日K線 ＋ 成交量</span>
+  </div>
+  <div id="chartEl" style="flex:1;min-height:0"></div>`;
 
-  // Render news
-  renderNews(news);
+  renderChart(ts, q, m);
 }
 
-// ── Chart ─────────────────────────────────────────────────────────────────────
-function renderChart(timestamps, quotes) {
-  const container = document.getElementById('chart-container');
-  if (!container) return;
+function renderMet(fin) {
+  const s=fin?.quoteSummary?.result?.[0]||{};
+  const sd=s.summaryDetail||{}, ks=s.defaultKeyStatistics||{}, fd=s.financialData||{};
+  const rows=[
+    ['市值',fmtC(sd.marketCap?.raw)],
+    ['本益比',sd.trailingPE?.raw?.toFixed(1)||'--'],
+    ['EPS',ks.trailingEps?.raw?`NT$${ks.trailingEps.raw.toFixed(2)}`:'--',ks.trailingEps?.raw>0?'g':'r'],
+    ['殖利率',sd.dividendYield?.raw?(sd.dividendYield.raw*100).toFixed(2)+'%':'--','g'],
+    ['P/B',ks.priceToBook?.raw?.toFixed(2)||'--'],
+    ['ROE',fd.returnOnEquity?.raw?(fd.returnOnEquity.raw*100).toFixed(1)+'%':'--',fd.returnOnEquity?.raw>0?'g':'r'],
+    ['ROA',fd.returnOnAssets?.raw?(fd.returnOnAssets.raw*100).toFixed(1)+'%':'--'],
+    ['負債比',fd.debtToEquity?.raw?fd.debtToEquity.raw.toFixed(1)+'%':'--'],
+  ];
+  document.getElementById('metra').innerHTML=`<div class="mstrip">${rows.map(([l,v,c])=>`
+    <div class="met"><div class="met-l">${l}</div><div class="met-v ${c||''}">${v}</div></div>`).join('')}</div>`;
+}
 
-  if (chart) { chart.remove(); chart = null; }
-
-  chart = LightweightCharts.createChart(container, {
-    layout: {
-      background: { color: '#1c2128' },
-      textColor: '#8b949e',
-    },
-    grid: {
-      vertLines: { color: '#21262d' },
-      horzLines: { color: '#21262d' },
-    },
-    crosshair: {
-      mode: LightweightCharts.CrosshairMode.Normal,
-    },
-    rightPriceScale: { borderColor: '#30363d' },
-    timeScale: {
-      borderColor: '#30363d',
-      timeVisible: true,
-    },
-    width: container.offsetWidth,
-    height: container.offsetHeight || 340,
+// ─── Chart ───────────────────────────────────────────────────────────────────
+function renderChart(ts, q, m) {
+  if (lc) { lc.remove(); lc=null; }
+  const el=document.getElementById('chartEl');
+  if (!el) return;
+  lc=LightweightCharts.createChart(el,{
+    layout:{background:{color:'#131722'},textColor:'#787b86'},
+    grid:{vertLines:{color:'#1e222d'},horzLines:{color:'#1e222d'}},
+    crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
+    rightPriceScale:{borderColor:'#363a45'},
+    timeScale:{borderColor:'#363a45',timeVisible:true},
+    width:el.offsetWidth,height:el.offsetHeight||320,
   });
-
-  // Candlestick series
-  candleSeries = chart.addCandlestickSeries({
-    upColor: '#3fb950',
-    downColor: '#f85149',
-    borderUpColor: '#3fb950',
-    borderDownColor: '#f85149',
-    wickUpColor: '#3fb950',
-    wickDownColor: '#f85149',
-  });
-
-  // Volume series
-  const volSeries = chart.addHistogramSeries({
-    color: '#58a6ff',
-    priceFormat: { type: 'volume' },
-    priceScaleId: 'vol',
-    scaleMargins: { top: 0.85, bottom: 0 },
-  });
-
-  const candles = [];
-  const volData = [];
-  if (timestamps && quotes.open) {
-    for (let i = 0; i < timestamps.length; i++) {
-      const t = timestamps[i];
-      const o = quotes.open[i], h = quotes.high[i], l = quotes.low[i], c = quotes.close[i];
-      if (o == null || h == null || l == null || c == null) continue;
-      const day = new Date(t * 1000);
-      const dateStr = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
-      candles.push({ time: dateStr, open: o, high: h, low: l, close: c });
-      volData.push({ time: dateStr, value: quotes.volume[i] || 0, color: c >= o ? 'rgba(63,185,80,0.5)' : 'rgba(248,81,73,0.5)' });
+  const cs2=lc.addCandlestickSeries({upColor:'#26a69a',downColor:'#ef5350',borderUpColor:'#26a69a',borderDownColor:'#ef5350',wickUpColor:'#26a69a',wickDownColor:'#ef5350'});
+  const vs=lc.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'vol',scaleMargins:{top:.85,bottom:0}});
+  const ca=[],va=[];
+  if (ts&&q.open) {
+    for (let i=0;i<ts.length;i++) {
+      const o=q.open[i],h=q.high[i],l=q.low[i],c=q.close[i];
+      if(o==null||h==null||l==null||c==null) continue;
+      const d=new Date(ts[i]*1000);
+      const t=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      ca.push({time:t,open:o,high:h,low:l,close:c});
+      va.push({time:t,value:q.volume[i]||0,color:c>=o?'rgba(38,166,154,.45)':'rgba(239,83,80,.45)'});
     }
   }
-
-  candleSeries.setData(candles);
-  volSeries.setData(volData);
-  chart.timeScale().fitContent();
-
-  // Resize observer
-  const ro = new ResizeObserver(() => {
-    if (chart && container.offsetWidth > 0) {
-      chart.applyOptions({ width: container.offsetWidth, height: container.offsetHeight || 340 });
-    }
-  });
-  ro.observe(container);
+  cs2.setData(ca); vs.setData(va); lc.timeScale().fitContent();
+  new ResizeObserver(()=>{ if(lc&&el.offsetWidth>0) lc.applyOptions({width:el.offsetWidth,height:el.offsetHeight}); }).observe(el);
 }
 
-function changePeriod(period) {
-  currentPeriod = period;
-  if (currentSymbol) loadStock(currentSymbol);
-}
+function chP(p) { period=p; if(sym) load(sym,true); }
 
-// ── News & Sentiment ──────────────────────────────────────────────────────────
-const POS_WORDS = ['上漲','漲','突破','成長','獲利','創新高','買入','買進','強勢','利多','增加','增長','看好','樂觀','利潤','盈餘','超預期','大漲','飆漲','反彈'];
-const NEG_WORDS = ['下跌','跌','虧損','警示','賣出','賣壓','壓力','危機','下修','衰退','衝擊','虧損','下滑','暴跌','崩跌','利空','縮水','虧損','萎縮','悲觀'];
+// ─── News & Sentiment ─────────────────────────────────────────────────────────
+const PW=['上漲','漲','突破','成長','獲利','創新高','買入','利多','大漲','飆漲','反彈','超預期','增長'];
+const NW=['下跌','跌','虧損','警示','賣出','下修','衰退','危機','暴跌','利空','萎縮','悲觀','縮水'];
 
-function analyzeSentiment(text) {
-  if (!text) return 0;
-  let score = 0;
-  POS_WORDS.forEach(w => { if (text.includes(w)) score += 1; });
-  NEG_WORDS.forEach(w => { if (text.includes(w)) score -= 1; });
-  return score;
-}
-
-function getSentimentLabel(score) {
-  if (score >= 2) return { label: '強烈看多', cls: 'positive', emoji: '🚀' };
-  if (score === 1) return { label: '偏多', cls: 'positive', emoji: '📈' };
-  if (score === -1) return { label: '偏空', cls: 'negative', emoji: '📉' };
-  if (score <= -2) return { label: '強烈看空', cls: 'negative', emoji: '⚠️' };
-  return { label: '中性', cls: 'neutral', emoji: '➡️' };
-}
+function sent(t){ let s=0; PW.forEach(w=>t.includes(w)&&s++); NW.forEach(w=>t.includes(w)&&s--); return s; }
+function si(s){ if(s>=2) return{l:'強看多',c:'pos',e:'🚀'}; if(s===1) return{l:'偏多',c:'pos',e:'📈'}; if(s===-1) return{l:'偏空',c:'neg',e:'📉'}; if(s<=-2) return{l:'強看空',c:'neg',e:'⚠️'}; return{l:'中性',c:'neu',e:'➡️'}; }
 
 function renderNews(news) {
-  const list = document.getElementById('newsList');
-  const gaugeWrap = document.getElementById('sentGaugeWrap');
-  const breakdown = document.getElementById('sentBreakdown');
-  if (!list) return;
+  let pos=0,neg=0,neu=0,tot=0;
+  const html=news.slice(0,12).map(n=>{
+    const sc=sent(n.title||''), s=si(sc);
+    if(s.c==='pos')pos++;else if(s.c==='neg')neg++;else neu++;
+    tot++;
+    const ts=n.providerPublishTime?new Date(n.providerPublishTime*1000):null;
+    return `<a class="nitem" href="${eh(n.link||n.clickThroughUrl?.url||'#')}" target="_blank" rel="noopener">
+      <div class="nmeta"><span class="nsrc">${eh(n.publisher||'News')}</span><span class="ntime">${ts?rt(ts):''}</span><span class="sbadge ${s.c}">${s.e} ${s.l}</span></div>
+      <div class="ntxt">${eh(n.title)}</div></a>`;
+  });
+  document.getElementById('nlist').innerHTML=html.length?html.join(''):'<div class="nempty">暫無相關新聞</div>';
+  const score=tot?(pos-neg)/tot:0, pct=((score+1)/2*100).toFixed(1);
+  const col=score>.2?'var(--green)':score<-.2?'var(--red)':'var(--yellow)';
+  const lbl=score>.3?'市場偏多':score<-.3?'市場偏空':'中性觀望';
+  document.getElementById('sentbox').innerHTML=`
+    <div class="sent-lbl">情緒指數（${tot} 則新聞）</div>
+    <div class="sent-gauge"><div class="sent-cur" style="left:${pct}%"></div></div>
+    <div class="sent-glbls"><span>看空</span><span>中性</span><span>看多</span></div>
+    <div class="sent-score" style="color:${col}">${Math.round((score+1)/2*100)}</div>
+    <div class="sent-slbl">${lbl}</div>
+    <div class="sent-row">
+      <div class="sseg"><div class="sseg-v" style="color:var(--green)">${pos}</div><div class="sseg-l">看多</div></div>
+      <div class="sseg"><div class="sseg-v" style="color:var(--muted)">${neu}</div><div class="sseg-l">中性</div></div>
+      <div class="sseg"><div class="sseg-v" style="color:var(--red)">${neg}</div><div class="sseg-l">看空</div></div>
+    </div>`;
+}
 
-  let posCount = 0, negCount = 0, neuCount = 0;
-  let totalScore = 0;
+function pendNews(){
+  document.getElementById('nlist').innerHTML='<div class="nempty">載入中...</div>';
+  document.getElementById('sentbox').innerHTML='<div class="nempty">載入中...</div>';
+}
 
-  if (news.length === 0) {
-    list.innerHTML = '<div style="color:var(--muted);text-align:center;padding:30px">暫無新聞資料</div>';
-  } else {
-    list.innerHTML = news.slice(0, 10).map(n => {
-      const title = n.title || '';
-      const score = analyzeSentiment(title);
-      totalScore += score;
-      const sent = getSentimentLabel(score);
-      if (sent.cls === 'positive') posCount++;
-      else if (sent.cls === 'negative') negCount++;
-      else neuCount++;
+// ─── Sidebar ──────────────────────────────────────────────────────────────────
+function renderSB() {
+  // Tabs
+  document.getElementById('gtabs').innerHTML=gs.map((g,i)=>`
+    <button class="gtab ${i===gi?'on':''}" onclick="swG(${i})"
+      oncontextmenu="gMenu(event,${i});return false">${eh(g.n)}</button>
+  `).join('')+`<button class="gtab-add" onclick="addG()" title="新增群組">＋</button>`;
 
-      const ts = n.providerPublishTime ? new Date(n.providerPublishTime * 1000) : null;
-      const timeStr = ts ? formatRelativeTime(ts) : '';
-      const url = n.link || n.clickThroughUrl?.url || '#';
+  // Actions
+  const g=gs[gi];
+  document.getElementById('gacts').innerHTML=g.ro?'':
+    `<button class="gact" onclick="renG(${gi})">重新命名</button>
+     <button class="gact del" onclick="delG(${gi})">刪除</button>`;
 
-      return `
-        <a class="news-item" href="${escH(url)}" target="_blank" rel="noopener">
-          <div class="news-meta">
-            <span class="news-source">${escH(n.publisher || 'News')}</span>
-            <span class="news-time">${timeStr}</span>
-            <span class="sentiment-badge ${sent.cls}">${sent.emoji} ${sent.label}</span>
-          </div>
-          <div class="news-title">${escH(title)}</div>
-        </a>`;
-    }).join('');
+  // Stock list
+  if (!g.s.length) {
+    document.getElementById('slist').innerHTML='<div class="sb-empty">此群組尚無股票<br/>在上方輸入代碼加入</div>';
+    return;
   }
-
-  // Sentiment gauge
-  const total = news.length || 1;
-  const normScore = Math.max(-1, Math.min(1, totalScore / (total * 2)));
-  const pct = ((normScore + 1) / 2 * 100).toFixed(1);
-  const displayScore = Math.round((normScore + 1) / 2 * 100);
-  const scoreColor = normScore > 0.2 ? 'var(--green)' : normScore < -0.2 ? 'var(--red)' : 'var(--yellow)';
-  const scoreLabel = normScore > 0.3 ? '偏多氣氛' : normScore < -0.3 ? '偏空氣氛' : '中性觀望';
-
-  gaugeWrap.innerHTML = `
-    <div class="gauge-bar">
-      <div class="gauge-cursor" style="left:${pct}%"></div>
-    </div>
-    <div class="gauge-labels"><span>極度看空</span><span>中性</span><span>極度看多</span></div>
-    <div class="sent-score-val" style="color:${scoreColor}">${displayScore}</div>
-    <div class="sent-score-label">${scoreLabel}（基於 ${news.length} 則新聞）</div>
-  `;
-
-  breakdown.innerHTML = `
-    <div class="sent-seg">
-      <div class="sent-seg-val" style="color:var(--green)">${posCount}</div>
-      <div class="sent-seg-label">看多訊號</div>
-    </div>
-    <div class="sent-seg">
-      <div class="sent-seg-val" style="color:var(--muted)">${neuCount}</div>
-      <div class="sent-seg-label">中性</div>
-    </div>
-    <div class="sent-seg">
-      <div class="sent-seg-val" style="color:var(--red)">${negCount}</div>
-      <div class="sent-seg-label">看空訊號</div>
-    </div>
-  `;
-}
-
-// ── UI states ─────────────────────────────────────────────────────────────────
-function showLoading() {
-  document.getElementById('mainContent').innerHTML = `
-    <div style="grid-column:1/-1">
-      <div class="loading">
-        <div class="spinner"></div>
-        <div>正在載入 ${currentSymbol} 的資料...</div>
+  document.getElementById('slist').innerHTML=g.s.map(c=>`
+    <div class="scard ${c===sym?'on':''}" id="sc-${c}" onclick="load('${c}')"
+      oncontextmenu="scMenu(event,'${c}');return false">
+      <div class="scard-l">
+        <div class="scard-code">${c}</div>
+        <div class="scard-name" id="sn-${c}">--</div>
       </div>
-    </div>`;
-}
-
-function showError(msg) {
-  document.getElementById('mainContent').innerHTML = `
-    <div style="grid-column:1/-1">
-      <div class="error-msg">
-        <div style="font-size:32px;margin-bottom:12px">⚠️</div>
-        <div style="font-weight:600;margin-bottom:8px">${escH(msg)}</div>
-        <div style="color:var(--muted);font-size:12px">請確認網路連線，或嘗試其他代碼</div>
+      <div class="scard-r">
+        <div class="scard-price" id="sp-${c}">--</div>
+        <div class="scard-chg fl" id="spc-${c}">--</div>
       </div>
-    </div>`;
+      ${g.ro?'':` <div class="sdel" onclick="rmS(event,'${c}')">✕</div>`}
+    </div>`).join('');
+
+  // Batch fetch prices
+  bq(g.s).then(m=>{
+    g.s.forEach(c=>{
+      const q=m[c]; if(!q) return;
+      const ne=document.getElementById(`sn-${c}`), pe=document.getElementById(`sp-${c}`), ce=document.getElementById(`spc-${c}`);
+      if(ne) ne.textContent=q.name;
+      if(pe){ pe.textContent=fmt(q.price); pe.style.color=q.chg>0?'var(--green)':q.chg<0?'var(--red)':'var(--text)'; }
+      if(ce){ const sg=q.pct>0?'+':''; ce.textContent=`${sg}${q.pct?.toFixed(2)}%`; ce.className=`scard-chg ${q.chg>0?'up':q.chg<0?'dn':'fl'}`; }
+    });
+  });
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-function escH(s) {
-  if (!s) return '';
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function updateCards(){
+  document.querySelectorAll('.scard').forEach(e=>e.classList.remove('on'));
+  const c=document.getElementById(`sc-${sym}`); if(c) c.classList.add('on');
 }
-function fmt(n) {
-  if (n == null || isNaN(n)) return '--';
-  return Number(n).toLocaleString('zh-TW', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function swG(i){ gi=i; renderSB(); }
+
+function inGroup(code){ return gs[gi]?.s.includes(code)||false; }
+
+function addToGroup(code){
+  code=(code||document.getElementById('ai').value.trim()).toUpperCase().replace(/\.(TW|TWO)$/i,'');
+  if(!code) return;
+  const g=gs[gi];
+  if(g.ro){ alert('熱門群組無法修改，請切換到自選群組'); return; }
+  if(!g.s.includes(code)){ g.s.push(code); save(); renderSB(); }
+  document.getElementById('ai').value='';
 }
-function fmtCap(n) {
-  if (!n) return '--';
-  if (n >= 1e12) return (n/1e12).toFixed(2) + ' 兆';
-  if (n >= 1e8) return (n/1e8).toFixed(1) + ' 億';
-  if (n >= 1e4) return (n/1e4).toFixed(1) + ' 萬';
-  return n.toLocaleString();
+
+function rmS(e,c){ e.stopPropagation(); const g=gs[gi]; if(g.ro) return; g.s=g.s.filter(x=>x!==c); save(); renderSB(); }
+
+function toggleWL(code){
+  const g=gs[gi];
+  if(g.ro){
+    const i=gs.findIndex(x=>!x.ro);
+    if(i<0){ gs.unshift({n:'自選一',s:[code]}); gi=0; }
+    else { if(!gs[i].s.includes(code)) gs[i].s.push(code); gi=i; }
+  } else {
+    if(g.s.includes(code)) g.s=g.s.filter(x=>x!==code);
+    else g.s.push(code);
+  }
+  save(); renderSB();
+  const b=document.getElementById('bwl'), inG=inGroup(code);
+  if(b){ b.textContent=inG?'★ 已加入自選':'☆ 加入自選'; b.className=`btn-wl ${inG?'on':''}`; }
 }
-function fmtVol(n) {
-  if (!n) return '--';
-  if (n >= 1e8) return (n/1e8).toFixed(2) + ' 億';
-  if (n >= 1e4) return (n/1e4).toFixed(0) + ' 萬';
-  return n.toLocaleString();
+
+function addG(){ modal('新增群組','',n=>{ if(n){ gs.push({n,s:[]}); gi=gs.length-1; save(); renderSB(); } }); }
+function renG(i){ modal('重新命名群組',gs[i].n,n=>{ if(n){ gs[i].n=n; save(); renderSB(); } }); }
+function delG(i){ if(gs[i].ro) return; if(!confirm(`確定刪除「${gs[i].n}」？`)) return; gs.splice(i,1); if(gi>=gs.length) gi=gs.length-1; save(); renderSB(); }
+
+// ─── Modal ───────────────────────────────────────────────────────────────────
+function modal(title, def, cb){
+  const ov=document.createElement('div'); ov.className='moverlay';
+  ov.innerHTML=`<div class="mbox"><div class="mbox-title">${eh(title)}</div>
+    <input class="minput" id="mi" value="${eh(def)}" placeholder="輸入名稱"/>
+    <div class="mbtns"><button class="mbtn s" onclick="this.closest('.moverlay').remove()">取消</button>
+    <button class="mbtn p" id="mok">確定</button></div></div>`;
+  document.body.appendChild(ov);
+  const inp=ov.querySelector('#mi'); inp.focus(); inp.select();
+  ov.querySelector('#mok').onclick=()=>{ cb(inp.value.trim()); ov.remove(); };
+  inp.onkeydown=e=>{ if(e.key==='Enter'){ cb(inp.value.trim()); ov.remove(); } };
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
 }
-function formatTime(ts) {
-  if (!ts) return '--';
-  const d = new Date(ts * 1000);
-  return d.toLocaleString('zh-TW', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+
+// ─── Context menus ────────────────────────────────────────────────────────────
+let cm=null;
+document.addEventListener('click',()=>{ if(cm){ cm.remove(); cm=null; } });
+
+function showCM(x,y,items){
+  if(cm){ cm.remove(); cm=null; }
+  cm=document.createElement('div'); cm.className='cmenu'; cm.style.cssText=`left:${x}px;top:${y}px`;
+  cm.innerHTML=items.map(i=>`<div class="citem ${i.d?'d':''}" data-id="${i.id}">${i.label}</div>`).join('');
+  document.body.appendChild(cm);
+  cm.querySelectorAll('.citem').forEach(el=>{ const it=items.find(i=>i.id===el.dataset.id); el.onclick=e=>{ e.stopPropagation(); it.fn(); cm?.remove(); cm=null; }; });
 }
-function formatRelativeTime(d) {
-  const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return '剛剛';
-  if (diff < 3600) return Math.floor(diff/60) + ' 分鐘前';
-  if (diff < 86400) return Math.floor(diff/3600) + ' 小時前';
-  return Math.floor(diff/86400) + ' 天前';
+
+function gMenu(e,i){
+  const g=gs[i]; const items=[];
+  if(!g.ro){ items.push({id:'r',label:'✏️ 重新命名',fn:()=>renG(i)}); items.push({id:'d',label:'🗑 刪除群組',d:true,fn:()=>delG(i)}); }
+  if(items.length) showCM(e.clientX,e.clientY,items);
 }
+function scMenu(e,code){
+  const g=gs[gi];
+  const items=[{id:'v',label:'📊 查看行情',fn:()=>load(code)}];
+  if(!g.ro) items.push({id:'d',label:'✕ 從群組移除',d:true,fn:()=>{ g.s=g.s.filter(x=>x!==code); save(); renderSB(); }});
+  showCM(e.clientX,e.clientY,items);
+}
+
+// ─── UI States ────────────────────────────────────────────────────────────────
+function showLoad(code){
+  document.getElementById('shdra').innerHTML='';
+  document.getElementById('metra').innerHTML='';
+  document.getElementById('carea').innerHTML=`<div class="lstate"><div class="spin"></div><div style="font-size:12px">載入 ${eh(code)} 中...</div></div>`;
+}
+function showErr(code){
+  document.getElementById('shdra').innerHTML='';
+  document.getElementById('metra').innerHTML='';
+  document.getElementById('carea').innerHTML=`<div class="estate"><div class="eicon">⚠️</div><div class="etitle">找不到「${eh(code)}」</div><div class="esub">請確認代碼正確，或稍後重試</div></div>`;
+}
+function showEmpty(){
+  document.getElementById('shdra').innerHTML='';
+  document.getElementById('metra').innerHTML='';
+  document.getElementById('carea').innerHTML=`<div class="estate">
+    <div class="eicon">📈</div>
+    <div class="etitle">台股 Radar</div>
+    <div class="esub">點選左側自選清單，或搜尋代碼開始使用</div>
+    <div class="qchips">
+      ${[['2330','台積電'],['2317','鴻海'],['2454','聯發科'],['2308','台達電'],['2412','中華電'],['2882','國泰金']].map(([c,n])=>`<button class="qchip" onclick="load('${c}')">${c} ${n}</button>`).join('')}
+    </div></div>`;
+}
+
+// ─── Mobile ───────────────────────────────────────────────────────────────────
+function toggleMob(id){
+  const sb=document.getElementById('sb'), np=document.getElementById('np');
+  if(id==='sb'){ sb.classList.toggle('show'); np.classList.remove('show'); }
+  else { np.classList.toggle('show'); sb.classList.remove('show'); }
+}
+document.addEventListener('click',e=>{
+  if(window.innerWidth<=768){
+    if(!e.target.closest('.sb')&&!e.target.closest('.mbnav')) document.getElementById('sb').classList.remove('show');
+    if(!e.target.closest('.np')&&!e.target.closest('.mbnav')) document.getElementById('np').classList.remove('show');
+  }
+});
+
+// ─── Search ───────────────────────────────────────────────────────────────────
+document.getElementById('si').addEventListener('keydown',e=>{ if(e.key==='Enter') doSearch(); });
+document.getElementById('ai').addEventListener('keydown',e=>{ if(e.key==='Enter') addToGroup(); });
+function doSearch(){ const v=document.getElementById('si').value.trim(); if(v) load(v,true); }
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+function eh(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmt(n){ if(n==null||isNaN(n)) return '--'; return Number(n).toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtC(n){ if(!n) return '--'; if(n>=1e12) return (n/1e12).toFixed(2)+' 兆'; if(n>=1e8) return (n/1e8).toFixed(1)+' 億'; return (n/1e4).toFixed(0)+' 萬'; }
+function fmtV(n){ if(!n) return '--'; if(n>=1e8) return (n/1e8).toFixed(2)+' 億'; if(n>=1e4) return (n/1e4).toFixed(0)+' 萬'; return n.toLocaleString(); }
+function fmtT(ts){ if(!ts) return '--'; const d=new Date(ts*1000); return d.toLocaleString('zh-TW',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}); }
+function rt(d){ const s=(Date.now()-d.getTime())/1000; if(s<60) return '剛剛'; if(s<3600) return Math.floor(s/60)+' 分前'; if(s<86400) return Math.floor(s/3600)+' 時前'; return Math.floor(s/86400)+' 天前'; }
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+renderSB();
+showEmpty();
+setInterval(()=>{ renderSB(); }, 5*60*1000); // refresh watchlist prices every 5min
 </script>
 </body>
 </html>
