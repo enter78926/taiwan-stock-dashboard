@@ -282,6 +282,39 @@ async function frss(url) {
   } catch(_){ return []; }
 }
 
+// ─── Translation ─────────────────────────────────────────────────────────────
+function hasChinese(t){ return /[一-鿿㐀-䶿]/.test(t); }
+
+async function tr(text) {
+  if (!text || hasChinese(text)) return text;
+  const k='tr_'+text;
+  const cached=cg(k); if(cached) return cached;
+  // Google Translate unofficial API
+  try {
+    const r=await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(text)}`,{signal:AbortSignal.timeout(6000)});
+    if(r.ok){
+      const d=await r.json();
+      const result=(d?.[0]||[]).map(x=>x?.[0]||'').join('');
+      if(result){ cs(k,result); return result; }
+    }
+  } catch(_){}
+  // MyMemory fallback
+  try {
+    const r=await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0,450))}&langpair=en|zh-TW`,{signal:AbortSignal.timeout(6000)});
+    if(r.ok){
+      const d=await r.json();
+      const result=d?.responseData?.translatedText;
+      if(result && result!==text){ cs(k,result); return result; }
+    }
+  } catch(_){}
+  return text;
+}
+
+async function trNews(news) {
+  const results = await Promise.allSettled(news.map(n=>tr(n.title||'').then(t=>({...n,title:t}))));
+  return results.map((r,i)=>r.status==='fulfilled'?r.value:news[i]);
+}
+
 // ─── Batch quote (fast sidebar update) ───────────────────────────────────────
 async function bq(codes) {
   const url=`https://query1.finance.yahoo.com/v7/finance/quote?symbols=${codes.map(c=>c+'.TW').join(',')}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,shortName`;
@@ -335,7 +368,7 @@ async function load(code, force) {
       .then(d=>{ cs(fck,d); if(sym===code) renderMet(d); }).catch(()=>{});
   }
 
-  // News: async non-blocking
+  // News: async non-blocking + translate
   const nck=`nw_${us}`;
   const cnews=cg(nck);
   if (cnews) { renderNews(cnews); }
@@ -345,7 +378,11 @@ async function load(code, force) {
       if (!news.length) {
         try { const d=await fj(`https://query2.finance.yahoo.com/v1/finance/search?q=${us}&newsCount=10&quotesCount=0`); news=d?.news||[]; } catch(_){}
       }
-      cs(nck,news);
+      // Show raw news immediately for speed
+      if (sym===code) renderNews(news, true);
+      // Translate titles to Traditional Chinese
+      news = await trNews(news);
+      cs(nck, news);
       if (sym===code) renderNews(news);
     })();
   }
@@ -460,7 +497,7 @@ const NW=['下跌','跌','虧損','警示','賣出','下修','衰退','危機','
 function sent(t){ let s=0; PW.forEach(w=>t.includes(w)&&s++); NW.forEach(w=>t.includes(w)&&s--); return s; }
 function si(s){ if(s>=2) return{l:'強看多',c:'pos',e:'🚀'}; if(s===1) return{l:'偏多',c:'pos',e:'📈'}; if(s===-1) return{l:'偏空',c:'neg',e:'📉'}; if(s<=-2) return{l:'強看空',c:'neg',e:'⚠️'}; return{l:'中性',c:'neu',e:'➡️'}; }
 
-function renderNews(news) {
+function renderNews(news, translating=false) {
   let pos=0,neg=0,neu=0,tot=0;
   const html=news.slice(0,12).map(n=>{
     const sc=sent(n.title||''), s=si(sc);
@@ -471,6 +508,11 @@ function renderNews(news) {
       <div class="nmeta"><span class="nsrc">${eh(n.publisher||'News')}</span><span class="ntime">${ts?rt(ts):''}</span><span class="sbadge ${s.c}">${s.e} ${s.l}</span></div>
       <div class="ntxt">${eh(n.title)}</div></a>`;
   });
+  if(translating && html.length){
+    const notice='<div style="padding:6px 12px 2px;font-size:11px;color:var(--muted)">⏳ 翻譯中...</div>';
+    document.getElementById('nlist').innerHTML=notice+html.join('');
+    return;
+  }
   document.getElementById('nlist').innerHTML=html.length?html.join(''):'<div class="nempty">暫無相關新聞</div>';
   const score=tot?(pos-neg)/tot:0, pct=((score+1)/2*100).toFixed(1);
   const col=score>.2?'var(--green)':score<-.2?'var(--red)':'var(--yellow)';
